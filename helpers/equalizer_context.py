@@ -61,11 +61,15 @@ def data_signature(positions: pd.DataFrame, values: dict, overlay_df: pd.DataFra
 
 
 def load_market(positions: pd.DataFrame, values: dict, overlay_df=None, session=None, today=None,
-                db_path=None) -> md_mod.MarketData:
+                db_path=None, *, refresh_peers=False) -> md_mod.MarketData:
     today = pd.Timestamp(today or pd.Timestamp.today()).normalize()
     tickers, extra, notes = market_universe(positions, values, overlay_df)
+    stocks = list(dict.fromkeys(str(r["Ticker"]).strip() for _, r in positions.iterrows()
+                                if rec._cat_kind(r.get("Category")) == "Equity" and pd.notna(r["Ticker"])
+                                and str(r["Ticker"]).strip()))
     return md_mod.load_market_data(tickers, extra, history_start(values, today), today, session=session,
-                                   db_path=db_path, snapshot_only=notes)
+                                   db_path=db_path, snapshot_only=notes, peer_tickers=stocks,
+                                   refresh_peers=refresh_peers)
 
 
 def _currency_maps(h: pd.DataFrame, md: md_mod.MarketData):

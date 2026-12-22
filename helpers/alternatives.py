@@ -79,7 +79,8 @@ def _evaluate(legs, mkt: opt.MarketInputs, T: float) -> dict:
 
 
 def _record(ticker, intent, structure, legs, mkt, T, metrics, share_units, eligible, why, warnings,
-            cash_reserved_chf=0.0, extra_cash_chf=0.0, linked="trade", note=None, payoff_units=None) -> dict:
+            cash_reserved_chf=0.0, extra_cash_chf=0.0, linked="trade", note=None, starting_shares=0.0,
+            share_trade_units=None) -> dict:
     notional_chf = sum(abs(l.units) * mkt.spot for l in legs if l.kind != "stock") * mkt.fx_to_chf
     prem = metrics.get("premium_chf", 0.0)
     ann = prem / notional_chf / T if notional_chf and T > 0 else np.nan
@@ -107,7 +108,8 @@ def _record(ticker, intent, structure, legs, mkt, T, metrics, share_units, eligi
         "_legs": legs,
         "_mkt": mkt,
         "_note": note,
-        "_share_units": share_units if payoff_units is None else payoff_units,
+        "_starting_shares": starting_shares,
+        "_share_trade_units": share_units if share_trade_units is None else share_trade_units,
     }
 
 
@@ -140,11 +142,11 @@ def _regime(vrow: pd.Series, values: dict) -> dict:
     }
 
 
-def _note_record(ticker, intent, mkt, units, values, rg, warnings, extra_cash_chf=0.0, linked="trade", share_units=None,
-                 payoff_units=None):
+def _note_record(ticker, intent, mkt, units, values, rg, warnings, extra_cash_chf=0.0, linked="trade"):
     T = int(P.get(values, "vol.note_tenor_days")) / 365.0
+    barrier_type = P.get(values, "vol.note_barrier_type")
     terms = opt.reverse_convertible_terms(
-        mkt, T, float(P.get(values, "vol.note_barrier_pct")), P.get(values, "vol.note_barrier_type"),
+        mkt, T, float(P.get(values, "vol.note_barrier_pct")), barrier_type,
         float(P.get(values, "vol.note_funding_spread_bps")) / 1e4, float(P.get(values, "vol.note_fee_pct")) / 100.0,
     )
     leg = opt.Leg("dip_put", -1, units, strike=terms["strike"], barrier=terms["barrier"], T=T, vol=terms["vol_used"])
@@ -159,14 +161,16 @@ def _note_record(ticker, intent, mkt, units, values, rg, warnings, extra_cash_ch
     }
     eligible = P.get(values, "vol.allow_notes") and rg["rich"] and not mkt.surface.is_empty()
     why = (f"{rg['txt']}: indicative coupon {terms['coupon_pa']:.1%} p.a., barrier "
-           f"{P.get(values, 'vol.note_barrier_pct'):.0f}% ({P.get(values, 'vol.note_barrier_type')})")
+           f"{P.get(values, 'vol.note_barrier_pct'):.0f}% ({barrier_type})")
     legs = [leg]
-    if intent.startswith("Replace"):
+    replacing = intent.startswith("Replace")
+    if replacing:
         legs = [opt.Leg("stock", -1, units, T=T, price=mkt.spot), leg]
-    rec = _record(ticker, intent, "Reverse convertible note", legs, mkt, T, metrics, share_units or units, eligible, why,
-                  warnings, extra_cash_chf=extra_cash_chf - nominal_chf if intent.startswith("Replace") else -nominal_chf,
-                  linked=linked, note={"nominal_chf": nominal_chf, "coupon_pa": terms["coupon_pa"], "issuer": "TBD"},
-                  payoff_units=payoff_units)
+    rec = _record(ticker, intent, "Reverse convertible note", legs, mkt, T, metrics, units, eligible, why,
+                  warnings, extra_cash_chf=extra_cash_chf - nominal_chf, linked=linked,
+                  note={"nominal_chf": nominal_chf, "coupon_pa": terms["coupon_pa"], "issuer": "TBD",
+                        "barrier_type": barrier_type}, starting_shares=units if replacing else 0.0,
+                  share_trade_units=0.0 if replacing else units)
     rec["Option notional CHF"] = 0.0
     rec["Premium % p.a."] = terms["coupon_pa"]
     rec["Note nominal CHF"] = nominal_chf
@@ -225,7 +229,7 @@ def alternatives_for_trade(trade: pd.Series, h: pd.DataFrame, md: md_mod.MarketD
         why = (f"{rg['txt']}: sell upside instead of shares; called away at {K:,.2f} "
                f"({K / mkt.spot - 1:+.1%}) plus premium")
         out.append(_record(t, intent, "Covered call (sell at higher level)", legs, mkt, T, m, -X,
-                           rg["liquid"] and rg["rich"], why, warn))
+                           rg["liquid"] and rg["rich"], why, warn, starting_shares=X))
 
     if intent == "Reduce risk":
         if P.get(values, "vol.allow_collar"):
@@ -239,7 +243,7 @@ def alternatives_for_trade(trade: pd.Series, h: pd.DataFrame, md: md_mod.MarketD
                 m = _evaluate(legs, mkt, T)
                 why = f"{rg['txt']}: delta-matched hedge, floor {Kp:,.2f}, cap {Kc:,.2f}; keeps the shares"
                 out.append(_record(t, intent, "Collar (long put / short call)", legs, mkt, T, m, -X,
-                                   rg["liquid"] and not rg["steep"], why, warn))
+                                   rg["liquid"] and not rg["steep"], why, warn, starting_shares=max(X, units)))
         if P.get(values, "vol.allow_put_spread"):
             K1 = _strike("put", P.get(values, "vol.collar_put_delta"), mkt, T)
             K2 = K1 - mkt.spot * float(P.get(values, "vol.put_spread_width_pct")) / 100.0
@@ -251,7 +255,7 @@ def alternatives_for_trade(trade: pd.Series, h: pd.DataFrame, md: md_mod.MarketD
                 m = _evaluate(legs, mkt, T)
                 why = f"{rg['txt']}: protection {K1:,.2f} -> {K2:,.2f} while vol is not rich"
                 out.append(_record(t, intent, "Put spread", legs, mkt, T, m, -X,
-                                   rg["liquid"] and not rg["rich"], why, warn))
+                                   rg["liquid"] and not rg["rich"], why, warn, starting_shares=max(X, units)))
     return out
 
 
@@ -293,20 +297,20 @@ def replacement_candidates(h: pd.DataFrame, md: md_mod.MarketData, vt: pd.DataFr
                    f"re-buys at {Kp:,.2f} if assigned")
             rec = _record(t, "Replace (hold)", "Sell shares + risk reversal", legs, mkt, T, m, R, True, why, warn,
                           cash_reserved_chf=Kp * R * mkt.fx_to_chf if secured else 0.0,
-                          extra_cash_chf=proceeds, linked="holding", payoff_units=0.0)
+                          extra_cash_chf=proceeds, linked="holding", starting_shares=R, share_trade_units=0.0)
             # Share of the replaced shares' delta that the options retain.
             rec["Delta vs share trade"] = (m["delta_units"] + R) / R
             out.append(rec)
         if rg["rich"]:
             out.append(_note_record(t, "Replace (hold)", mkt, R, values, rg, warn, extra_cash_chf=proceeds,
-                                    linked="holding", share_units=R, payoff_units=0.0))
+                                    linked="holding"))
             if P.get(values, "vol.allow_covered_call"):
                 K = _strike("call", P.get(values, "vol.call_delta"), mkt, T)
                 legs = [opt.Leg("call", -1, R, strike=K, T=T)]
                 m = _evaluate(legs, mkt, T)
                 why = f"{rg['txt']}: overwrite {R:,} shares at {K:,.2f} ({K / mkt.spot - 1:+.1%})"
                 out.append(_record(t, "Overwrite (hold)", "Covered call", legs, mkt, T, m, R, True, why, warn,
-                                   linked="holding", payoff_units=0.0))
+                                   linked="holding", starting_shares=R, share_trade_units=0.0))
     return out
 
 
@@ -332,25 +336,87 @@ def to_frame(alts: list, eligible_only: bool = True) -> pd.DataFrame:
     return df[first + [c for c in df.columns if c not in first]]
 
 
+def _position_shares(alt: dict) -> tuple[float, float]:
+    starting = alt["_starting_shares"]
+    stock_trades = sum(leg.side * leg.units for leg in alt["_legs"] if leg.kind == "stock")
+    return starting + stock_trades, starting + alt["_share_trade_units"]
+
+
+def _scenario_spots(alt: dict) -> np.ndarray:
+    spots = SPOT_GRID * alt["_mkt"].spot
+    levels = [leg.strike for leg in alt["_legs"]]
+    for leg in alt["_legs"]:
+        if leg.kind == "dip_put":
+            levels.extend((np.nextafter(leg.barrier, 0.0), leg.barrier))
+    return np.unique(np.r_[spots, [level for level in levels if spots[0] <= level <= spots[-1]]])
+
+
 def payoff_curve(alt: dict) -> pd.DataFrame:
-    """Expiry P&L (CHF) vs. the status quo: the alternative and the share trade it replaces."""
+    """Compare expiry P&L of the affected slice after implementing each choice."""
     mkt = alt["_mkt"]
-    share_units = alt["_share_units"]
-    spots = SPOT_GRID * mkt.spot
-    legs = alt["_legs"]
-    if any(l.kind == "dip_put" for l in legs):
-        leg = next(l for l in legs if l.kind == "dip_put")
-        H, K = leg.barrier, leg.strike
-        coupon = alt["_note"]["coupon_pa"] * leg.T
-        # Worst case: barrier touched and spot ends below strike (European/at-expiry view).
-        alt_pnl = np.where(spots < H, leg.units * (spots - K), 0.0) + leg.units * K * coupon
-        alt_pnl = alt_pnl + opt.payoff_at_expiry([l for l in legs if l.kind == "stock"], spots)
+    spots = _scenario_spots(alt)
+    move = spots - mkt.spot
+    alt_shares, shares_only = _position_shares(alt)
+    legs = [leg for leg in alt["_legs"] if leg.kind != "stock"]
+    alt_pnl = alt_shares * move + opt.payoff_at_expiry(legs, spots)
+    df = pd.DataFrame({"Spot": spots, "Spot %": move / mkt.spot, "Shares CHF": shares_only * move * mkt.fx_to_chf})
+    for leg in legs:
+        if leg.kind != "dip_put":
+            continue
+        note = alt["_note"]
+        alt_pnl += leg.units * leg.strike * note["coupon_pa"] * leg.T
+        put_pnl = leg.side * leg.units * np.maximum(leg.strike - spots, 0.0)
+        if note["barrier_type"] == "at_expiry":
+            alt_pnl += np.where(spots < leg.barrier, put_pnl, 0.0)
+        else:
+            df["Barrier not hit CHF"] = np.where(spots > leg.barrier, alt_pnl * mkt.fx_to_chf, np.nan)
+            alt_pnl += put_pnl
+    df["Alternative CHF"] = alt_pnl * mkt.fx_to_chf
+    return df
+
+
+def _scenario_greeks(leg: opt.Leg, mkt: opt.MarketInputs, spot: float, barrier_type: str) -> dict:
+    vol = leg.vol
+    if leg.kind != "dip_put":
+        return opt.bs_greeks(leg.kind, spot, leg.strike, leg.T, mkt.r, mkt.q, vol)
+    if barrier_type != "at_expiry" and spot <= leg.barrier:
+        return opt.bs_greeks("put", spot, leg.strike, leg.T, mkt.r, mkt.q, vol)
+
+    price = opt.european_barrier_put if barrier_type == "at_expiry" else opt.down_and_in_put
+
+    def value(s, tenor, iv):
+        return price(s, leg.strike, leg.barrier, tenor, mkt.r, mkt.q, iv)
+
+    bump = spot * 0.001
+    base = value(spot, leg.T, vol)
+    # Keep spot bumps in the same barrier state for a continuously monitored note.
+    if barrier_type != "at_expiry" and spot - bump <= leg.barrier:
+        up, up2, up3 = (value(spot + n * bump, leg.T, vol) for n in (1, 2, 3))
+        delta = (-3 * base + 4 * up - up2) / (2 * bump)
+        gamma = (2 * base - 5 * up + 4 * up2 - up3) / bump**2
     else:
-        alt_pnl = opt.payoff_at_expiry(legs, spots)
-    share_pnl = share_units * (spots - mkt.spot)
-    return pd.DataFrame({
-        "Spot": spots,
-        "Spot %": SPOT_GRID - 1.0,
-        "Alternative CHF": alt_pnl * mkt.fx_to_chf,
-        "Shares CHF": share_pnl * mkt.fx_to_chf,
-    })
+        up, down = value(spot + bump, leg.T, vol), value(spot - bump, leg.T, vol)
+        delta = (up - down) / (2 * bump)
+        gamma = (up - 2 * base + down) / bump**2
+    return {"delta": delta, "gamma": gamma,
+            "vega": value(spot, leg.T, vol + 0.01) - base,
+            "theta": value(spot, leg.T - 1 / 365, vol) - base}
+
+
+def greeks_curve(alt: dict) -> pd.DataFrame:
+    """Pre-expiry position Greeks across spot, holding strike IV, tenor and FX fixed."""
+    mkt = alt["_mkt"]
+    alt_shares, shares_only = _position_shares(alt)
+    legs = [leg for leg in alt["_legs"] if leg.kind != "stock"]
+    barrier_type = (alt["_note"] or {}).get("barrier_type", "")
+    rows = []
+    for spot in _scenario_spots(alt):
+        total = {"delta": alt_shares, "gamma": 0.0, "vega": 0.0, "theta": 0.0}
+        for leg in legs:
+            for name, value in _scenario_greeks(leg, mkt, spot, barrier_type).items():
+                total[name] += leg.side * leg.units * value
+        rows.append({"Spot %": spot / mkt.spot - 1.0, "Delta (shares)": total["delta"],
+                     "Gamma (shares per 1% move)": total["gamma"] * spot * 0.01,
+                     "Vega (CHF/vol pt)": total["vega"] * mkt.fx_to_chf,
+                     "Theta (CHF/day)": total["theta"] * mkt.fx_to_chf, "Shares only delta": shares_only})
+    return pd.DataFrame(rows)

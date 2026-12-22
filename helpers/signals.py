@@ -1,9 +1,6 @@
 """Signal screens feeding the share recommendation engine.
 
-Each raw metric is turned into a z-score and combined into a weighted
-composite score. Valuation is scored against the name's own forward P/E
-history (cheap vs itself); the others are cross-sectional across the universe
-(holdings + watchlist).
+Combine a standalone score with a Bloomberg peer score when available.
 """
 
 from __future__ import annotations
@@ -22,10 +19,22 @@ SIGNALS = (
     ("trend", "signals.w_trend", "vs 200d MA"),
     ("drawdown", "signals.w_drawdown", "Drawdown 52w"),
 )
+MIN_PEERS = 3
+
+# Reference moves for one standalone score point; valuation uses its own historical z-score.
+ABSOLUTE_SCALES = {
+    "momentum": (0.0, 0.20),
+    "revisions": (0.0, 0.10),
+    "relative_strength": (0.0, 0.10),
+    "trend": (0.0, 0.10),
+    "drawdown": (-0.15, 0.15),
+}
 
 
 def _value_on_or_before(series: pd.Series, date: pd.Timestamp) -> float:
     s = series.dropna()
+    if s.empty:
+        return float("nan")
     s = s[s.index <= date]
     return float(s.iloc[-1]) if not s.empty else float("nan")
 
@@ -37,14 +46,6 @@ def _ret_over(series: pd.Series, n_back: int, n_skip: int = 0) -> float:
     end = s.iloc[-1 - n_skip]
     start = s.iloc[-1 - n_back]
     return float(end / start - 1.0) if start else float("nan")
-
-
-def zscore(values: pd.Series, clip: float) -> pd.Series:
-    v = pd.to_numeric(values, errors="coerce")
-    std = v.std(ddof=0)
-    if v.count() < 3 or not np.isfinite(std) or std == 0:
-        return pd.Series(0.0, index=v.index).where(v.notna())
-    return ((v - v.mean()) / std).clip(-clip, clip)
 
 
 def raw_metrics(md: md_mod.MarketData, tickers, values: dict, today=None) -> pd.DataFrame:
@@ -76,7 +77,8 @@ def raw_metrics(md: md_mod.MarketData, tickers, values: dict, today=None) -> pd.
         trend = float(s.iloc[-1] / ma200 - 1.0) if np.isfinite(ma200) and ma200 else float("nan")
         high = float(s.iloc[-252:].max()) if len(s) else float("nan")
         dd = float(s.iloc[-1] / high - 1.0) if len(s) and high else float("nan")
-        rs = _ret_over(s, rs_days) - bench_ret if np.isfinite(bench_ret) else float("nan")
+        rs_return = _ret_over(s, rs_days)
+        rs = rs_return - bench_ret
 
         rev = float("nan")
         if t in eps_h.columns:
@@ -90,6 +92,7 @@ def raw_metrics(md: md_mod.MarketData, tickers, values: dict, today=None) -> pd.
             "Fwd P/E z (own hist)": pe_z,
             "Momentum 12-1m": mom,
             "EPS revision": rev,
+            "Return (RS window)": rs_return,
             "Rel. strength": rs,
             "vs 200d MA": trend,
             "Drawdown 52w": dd,
@@ -98,36 +101,69 @@ def raw_metrics(md: md_mod.MarketData, tickers, values: dict, today=None) -> pd.
     return pd.DataFrame.from_dict(rows, orient="index")
 
 
-def score(raw: pd.DataFrame, values: dict) -> pd.DataFrame:
+def _peer_zscores(metric: pd.Series, targets: pd.Index, peer_groups: dict) -> pd.Series:
+    out = pd.Series(np.nan, index=targets)
+    for ticker, point in metric.reindex(targets).dropna().items():
+        members = dict.fromkeys(p for p in peer_groups.get(ticker, ()) if p != ticker)
+        neighbors = metric.reindex(list(members)).dropna()
+        if len(neighbors) < MIN_PEERS:
+            continue
+        std = neighbors.std(ddof=0)
+        if std > 1e-12:
+            out.at[ticker] = (point - neighbors.mean()) / std
+    return out
+
+
+def _composite(components: pd.DataFrame, weights: pd.Series) -> pd.Series:
+    weighted = components.mul(weights, axis="columns")
+    available = components.notna().mul(weights, axis="columns").sum(axis=1)
+    return weighted.sum(axis=1) / available.where(available > 0)
+
+
+def score(raw: pd.DataFrame, values: dict, peer_groups=None, *, peer_raw=None) -> pd.DataFrame:
     clip = float(P.get(values, "signals.z_clip"))
     out = raw.copy()
-    z = pd.DataFrame(index=raw.index)
-    # Cheap vs own history scores positively.
-    z["valuation"] = (-raw["Fwd P/E z (own hist)"]).clip(-clip, clip)
-    z["momentum"] = zscore(raw["Momentum 12-1m"], clip)
-    z["revisions"] = zscore(raw["EPS revision"], clip)
-    z["relative_strength"] = zscore(raw["Rel. strength"], clip)
-    z["trend"] = zscore(raw["vs 200d MA"], clip)
-    z["drawdown"] = zscore(raw["Drawdown 52w"], clip)
+    peer_groups = peer_groups or {}
+    source = raw if peer_raw is None else pd.concat([raw, peer_raw.loc[~peer_raw.index.isin(raw.index)]])
+    absolute, peer = pd.DataFrame(index=raw.index), pd.DataFrame(index=raw.index)
+    weights = pd.Series({name: float(P.get(values, key)) for name, key, _ in SIGNALS})
 
-    weights = {name: float(P.get(values, key)) for name, key, _ in SIGNALS}
-    num = pd.Series(0.0, index=raw.index)
-    den = pd.Series(0.0, index=raw.index)
-    for name, w in weights.items():
-        if w <= 0:
-            continue
-        col = z[name]
-        num += col.fillna(0.0) * w
-        den += col.notna().astype(float) * w
-    composite = (num / den.replace(0.0, np.nan)).clip(-clip, clip)
+    def metric(column):
+        return pd.to_numeric(source.get(column, pd.Series(np.nan, index=source.index)), errors="coerce").replace(
+            [np.inf, -np.inf], np.nan)
 
+    for name, _, column in SIGNALS:
+        if name == "valuation":
+            absolute[name] = -metric(column)
+            pe = metric("Fwd P/E")
+            peer_input = -np.log(pe.where(pe > 0))
+        else:
+            center, scale = ABSOLUTE_SCALES[name]
+            own_column = "Return (RS window)" if name == "relative_strength" else column
+            absolute[name] = (metric(own_column) - center) / scale
+            peer_input = metric(own_column)
+        peer[name] = _peer_zscores(peer_input, raw.index, peer_groups)
+
+    absolute = absolute.clip(-clip, clip)
+    peer = peer.clip(-clip, clip)
+    out["Bloomberg peer count"] = [len(peer_groups.get(t, ())) for t in raw.index]
+    out["Peer signals available"] = peer.loc[:, weights.gt(0)].notna().sum(axis=1)
+    out["Absolute score"] = _composite(absolute, weights)
+    out["Peer score"] = _composite(peer, weights)
+    out["Score"] = out[["Absolute score", "Peer score"]].mean(axis=1)
     for name, _, _ in SIGNALS:
-        out[f"z {name}"] = z[name]
-    out["Score"] = composite
+        out[f"Absolute {name}"] = absolute[name]
+        out[f"Peer {name}"] = peer[name]
     alert = -abs(float(P.get(values, "signals.drawdown_alert_pct"))) / 100.0
-    out["Flags"] = np.where(raw["Drawdown 52w"] <= alert, "Review: drawdown", "")
+    out["Flags"] = np.where(metric("Drawdown 52w").reindex(raw.index) <= alert, "Review: drawdown", "")
     return out
 
 
 def signal_table(md: md_mod.MarketData, tickers, values: dict, today=None) -> pd.DataFrame:
-    return score(raw_metrics(md, tickers, values, today), values)
+    raw = raw_metrics(md, tickers, values, today)
+    peers = list(dict.fromkeys(t for group in md.peer_groups.values() for t in group))
+    missing = [t for t in peers if t not in raw.index]
+    external = None
+    if missing and md.peer_data is not None:
+        external = raw_metrics(md.peer_data, missing, values, today)
+    return score(raw, values, md.peer_groups, peer_raw=external)

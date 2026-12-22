@@ -2,10 +2,13 @@ import math
 import os
 import tempfile
 import unittest
+from datetime import datetime, timedelta, timezone
+from unittest.mock import MagicMock, patch
 
 import numpy as np
 import pandas as pd
 
+from helpers import alternatives as alt_mod
 from helpers import decision_log as dlog
 from helpers import equalizer_context as ec
 from helpers import guardrails as gr
@@ -13,7 +16,9 @@ from helpers import market_data as md_mod
 from helpers import options as opt
 from helpers import overlays as ov
 from helpers import params as P
+from helpers import peers
 from helpers import price_store as ps
+from helpers import signals as sig
 from helpers import stress as stress_mod
 
 NOTE = "XS0000000001"
@@ -170,6 +175,215 @@ class EngineTests(unittest.TestCase):
         self.assertTrue(replaced["share_trades"].empty)
         self.assertEqual(replaced["chosen"], [alt])
         self.assertIn("AAA UW Equity", replaced["intent_tickers"])
+
+
+class AdjustedHistoryTests(unittest.TestCase):
+    def test_split_adjustments_are_request_local_and_not_applied_to_fx_or_spot(self):
+        equity = "AAA UW Equity"
+        request = MagicMock()
+        session = MagicMock()
+        blpapi = MagicMock()
+        session.getService.return_value.createRequest.return_value = request
+        session.nextEvent.return_value.eventType.return_value = blpapi.Event.RESPONSE
+        with tempfile.TemporaryDirectory() as tmp, patch.object(md_mod.ph, "get_bbg_reference_fields",
+                                                               return_value=pd.DataFrame()) as snapshot, \
+                patch.object(md_mod.ph, "blpapi", blpapi):
+            md_mod.load_market_data([equity], [], "2025-01-02", "2025-01-10", session=session,
+                                    db_path=os.path.join(tmp, "cache.db"))
+        adjustments = [c.args for c in request.set.call_args_list if c.args[0].startswith("adjustment")]
+        self.assertCountEqual(adjustments, [
+            ("adjustmentFollowDPDF", False), ("adjustmentSplit", True),
+            ("adjustmentNormal", False), ("adjustmentAbnormal", False),
+        ])
+        snapshot.assert_called_once_with([equity], list(md_mod.SNAPSHOT_FIELDS))
+
+    def test_cache_refetches_only_the_split_ticker_and_preserves_legacy_history(self):
+        tickers = ["AAA UW Equity", "BBB SE Equity"]
+        start, first_end, split = "2025-01-02", "2025-02-05", "2025-02-06"
+        calls = []
+        block_rebuild = False
+
+        def vendor(ids, fields, s, e, *, session=None, split_adjusted=False):
+            calls.append((tuple(ids), s, split_adjusted))
+            if block_rebuild and ids == [tickers[0]] and s == start:
+                return {fields[0]: pd.DataFrame()}
+            dates = pd.bdate_range(s, e)
+            a = np.where((dates >= split) | (split_adjusted and e >= split), 50.0, 100.0)
+            b = np.where((dates == first_end) & (e == first_end), 199.0, 200.0)
+            return {fields[0]: pd.DataFrame({t: a if t == tickers[0] else b for t in ids}, index=dates)}
+
+        with tempfile.TemporaryDirectory() as tmp, patch.object(md_mod, "fetch_bbg_history", side_effect=vendor):
+            db = os.path.join(tmp, "cache.db")
+            md_mod.load_history(tickers, ["PX_LAST"], start, first_end, db_path=db)
+            md_mod.load_history(tickers, ["PX_LAST"], start, first_end, db_path=db, split_adjusted=True)
+            block_rebuild = True
+            stale = md_mod.load_history(tickers, ["PX_LAST"], start, split, db_path=db, split_adjusted=True)["PX_LAST"]
+            self.assertEqual(stale[tickers[0]].dropna().iloc[-1], 100.0)
+            self.assertTrue(pd.isna(stale.at[pd.Timestamp(split), tickers[0]]))
+            self.assertEqual(stale.at[pd.Timestamp(first_end), tickers[1]], 200.0)
+            block_rebuild = False
+            calls.clear()
+            # The other ticker now has a newer cached bar, but should still fetch only the shared recent window.
+            panel = md_mod.load_history(tickers, ["PX_LAST"], start, split, db_path=db, split_adjusted=True)["PX_LAST"]
+            self.assertEqual(panel[tickers[0]].pct_change().min(), 0.0)
+            adjusted = md_mod.MarketData(pd.DataFrame(), {"PX_LAST": panel}, pd.DataFrame(), split)
+            self.assertEqual(sig.raw_metrics(adjusted, tickers, engine_values()).at[tickers[0], "Drawdown 52w"], 0.0)
+            self.assertEqual(calls, [(tuple(tickers), "2025-01-31", True), ((tickers[0],), start, True)])
+            original = ps.read_history(tickers, "PX_LAST", start, first_end, db)
+            self.assertEqual(original[tickers[0]].iloc[0], 100.0)
+            calls.clear()
+            md_mod.load_history(tickers, ["PX_LAST"], start, "2025-02-07", db_path=db, split_adjusted=True)
+            self.assertEqual(calls, [(tuple(tickers), "2025-02-03", True)])
+
+
+class BlendedSignalTests(unittest.TestCase):
+    def test_only_named_external_peers_contribute_and_small_groups_fall_back(self):
+        values = {**engine_values(), **{key: float(name == "momentum") for name, key, _ in sig.SIGNALS}}
+        raw = pd.DataFrame({col: np.nan for _, _, col in sig.SIGNALS}, index=list("ABCDEX"))
+        raw["Fwd P/E"] = np.nan
+        raw["Return (RS window)"] = np.nan
+        raw["Momentum 12-1m"] = [0.20, 0.00, 0.10, 0.20, 4.00, -4.00]
+        groups = {"A": ["A", "B", "B", "C", "D"]}
+        out = sig.score(raw.loc[["A", "X"]], values, groups, peer_raw=raw.loc[["B", "C", "D", "E"]])
+        self.assertAlmostEqual(out.at["A", "Absolute score"], 1.0)
+        self.assertAlmostEqual(out.at["A", "Peer score"], (0.20 - 0.10) / np.std([0.00, 0.10, 0.20]))
+        self.assertAlmostEqual(out.at["A", "Score"], (out.at["A", "Absolute score"] + out.at["A", "Peer score"]) / 2)
+        self.assertEqual(list(out.index), ["A", "X"])
+        unsupported = sig.score(raw.loc[["A", "B", "C", "E", "X"]], values, groups)
+        self.assertTrue(np.isnan(unsupported.at["A", "Peer score"]))
+        self.assertAlmostEqual(unsupported.at["A", "Score"], out.at["A", "Absolute score"])
+
+
+class BloombergPeerTests(unittest.TestCase):
+    def test_refresh_and_empty_peer_lists_are_cached_and_failures_keep_last_good_list(self):
+        a, b = "AAA UW Equity", "BBB SE Equity"
+        now = datetime(2026, 12, 1, tzinfo=timezone.utc)
+        with tempfile.TemporaryDirectory() as tmp, patch.object(peers, "fetch_bbg_peers") as fetch:
+            db = os.path.join(tmp, "cache.db")
+            fetch.return_value = {a: ["AAA UW", "CCC  SE", "ccc se Equity"], b: []}
+            found = peers.load_peer_lists([a, b], db_path=db, now=now)
+            self.assertEqual(found[a].tickers, ("CCC SE Equity",))
+            self.assertEqual(found[b].tickers, ())
+            self.assertEqual(peers.load_peer_lists([a, b], db_path=db, now=now + timedelta(days=29)), found)
+            self.assertEqual(fetch.call_count, 1)
+
+            fetch.return_value = {b: ["DDD SE"]}
+            later = now + timedelta(days=30)
+            refreshed = peers.load_peer_lists([a, b], db_path=db, now=later)
+            self.assertEqual(refreshed[a], found[a])
+            self.assertEqual(refreshed[b], peers.PeerList(("DDD SE Equity",), later))
+            self.assertEqual(fetch.call_args.args[0], [a, b])
+
+            fetch.side_effect = RuntimeError("offline")
+            self.assertEqual(peers.load_peer_lists([b], db_path=db, force=True, now=later),
+                             {b: refreshed[b]})
+            self.assertEqual(fetch.call_args.args[0], [b])
+
+    def test_external_peers_feed_signals_without_entering_holdings_or_trade_universe(self):
+        a = "AAA UW Equity"
+        positions = synthetic_positions().iloc[[0, -1]].copy()
+        names = ["AAA LN", "P1 US", "P1A US", "P2 US", "P3 US"]
+        allowed = ("P1 US Equity", "P2 US Equity", "P3 US Equity")
+        identifiers = dict(zip([a, *(name + " Equity" for name in names)], ["A", "A", "P1", "P1", "P2", "P3"]))
+        ratios = dict(zip((a, *allowed), (10.0, 15.0, 20.0, 30.0)))
+        today = pd.Timestamp("2026-12-01")
+        values = {**engine_values(), **{key: float(name == "valuation") for name, key, _ in sig.SIGNALS}}
+
+        def snapshot(tickers, fields):
+            return pd.DataFrame([{"Ticker": t, **{f: v for f, v in
+                                 {"ID_BB_GLOBAL_COMPANY": identifiers.get(t), "BEST_PE_RATIO": ratios.get(t),
+                                  "PX_LAST": 100.0}.items() if f in fields}} for t in tickers])
+
+        px = pd.DataFrame({a: 100.0, **{p: 100.0 for p in allowed}},
+                          index=pd.bdate_range(end=today, periods=300))
+        pe = pd.DataFrame({a: np.tile([11.0, 13.0], 150)}, index=px.index)
+
+        def history(tickers, fields, *_args, **_kwargs):
+            panels = {"PX_LAST": px, "BEST_PE_RATIO": pe}
+            return {f: panels[f].reindex(columns=tickers) if f in panels else pd.DataFrame() for f in fields}
+
+        with tempfile.TemporaryDirectory() as tmp, patch.object(peers, "fetch_bbg_peers", return_value={a: names}) as bulk, \
+                patch.object(md_mod.ph, "get_bbg_reference_fields", side_effect=snapshot), \
+                patch.object(md_mod, "load_history", side_effect=history) as load:
+            md = ec.load_market(positions, values, today=today, db_path=os.path.join(tmp, "cache.db"))
+        bulk.assert_called_once_with([a], None)
+        self.assertEqual(md.peer_groups[a], allowed)
+        self.assertTrue(any(c.args[:2] == (list(allowed), ["PX_LAST"]) and c.kwargs["split_adjusted"]
+                            for c in load.call_args_list))
+        ctx = ec.analyse(md, positions, values, today=today)
+        self.assertEqual(list(ctx["signals"].index), [a])
+        self.assertEqual(set(ctx["holdings"].index), {a, NOTE})
+        self.assertGreater(ctx["signals"].at[a, "Peer score"], 0.0)
+        self.assertFalse(set(allowed) & set(ec.recommend(ctx)["targets"].index))
+
+
+class AlternativeChartTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.ticker = "AAA UW Equity"
+        cls.values = engine_values()
+        cls.md = synthetic_market()
+        cls.h = ec.analyse(cls.md, synthetic_positions(), cls.values)["holdings"]
+        cls.vt = pd.DataFrame({"IV pct": [95.0], "Skew pct": [95.0], "Options liquid": [True]}, index=[cls.ticker])
+
+    def test_covered_call_for_trim_keeps_shares_and_compares_with_sale(self):
+        trade = pd.Series({"Ticker": self.ticker, "Quantity": 100, "Intent": "Trim"})
+        alt, = alt_mod.alternatives_for_trade(trade, self.h, self.md, self.vt, self.values)
+        call, = alt["_legs"]
+        curve = alt_mod.payoff_curve(alt).set_index("Spot")
+        fx = alt["_mkt"].fx_to_chf
+        self.assertAlmostEqual(curve.at[100, "Alternative CHF"], call.price * 100 * fx)
+        self.assertAlmostEqual(curve.at[80, "Alternative CHF"], (80 - 100 + call.price) * 100 * fx)
+        self.assertAlmostEqual(curve.at[call.strike, "Alternative CHF"], curve.at[160, "Alternative CHF"])
+        np.testing.assert_array_equal(curve["Shares CHF"], 0.0)
+        greeks = alt_mod.greeks_curve(alt).set_index("Spot %")
+        self.assertGreater(greeks.iloc[0]["Delta (shares)"], greeks.iloc[-1]["Delta (shares)"])
+        self.assertLess(greeks.at[0.0, "Gamma (shares per 1% move)"], 0.0)
+        self.assertLess(greeks.at[0.0, "Vega (CHF/vol pt)"], 0.0)
+        self.assertGreater(greeks.at[0.0, "Theta (CHF/day)"], 0.0)
+        np.testing.assert_array_equal(greeks["Shares only delta"], 0.0)
+        self.assertTrue(all(leg.kind != "stock" for leg in alt["_legs"]))
+
+    def test_hold_ideas_compare_with_retaining_shares_not_a_flat_baseline(self):
+        ideas = alt_mod.replacement_candidates(self.h, self.md, self.vt, set(), self.values)
+        by_structure = {a["Structure"]: a for a in ideas}
+        overwrite = by_structure["Covered call"]
+        call, = overwrite["_legs"]
+        curve = alt_mod.payoff_curve(overwrite).set_index("Spot")
+        fx = overwrite["_mkt"].fx_to_chf
+        self.assertAlmostEqual(curve.at[80, "Shares CHF"], -20 * call.units * fx)
+        self.assertAlmostEqual(curve.at[160, "Shares CHF"], 60 * call.units * fx)
+        np.testing.assert_array_equal(alt_mod.greeks_curve(overwrite)["Shares only delta"], call.units)
+        replacement = by_structure["Sell shares + risk reversal"]
+        curve = alt_mod.payoff_curve(replacement).set_index("Spot")
+        stock, *options = replacement["_legs"]
+        self.assertAlmostEqual(curve.at[160, "Shares CHF"], 60 * stock.units * fx)
+        expected = opt.payoff_at_expiry(options, np.array([160.0]))[0] * fx
+        self.assertAlmostEqual(curve.at[160, "Alternative CHF"], expected)
+
+    def test_note_payoff_distinguishes_barrier_monitoring_conventions(self):
+        trade = pd.Series({"Ticker": self.ticker, "Quantity": 100, "Intent": "Add"})
+        for monitoring in ("continuous", "at_expiry"):
+            with self.subTest(monitoring=monitoring):
+                values = {**self.values, "vol.note_barrier_type": monitoring, "vol.note_barrier_pct": 70.0}
+                note = next(a for a in alt_mod.alternatives_for_trade(trade, self.h, self.md, self.vt, values)
+                            if a["_note"])
+                curve = alt_mod.payoff_curve(note)
+                below = curve.loc[np.isclose(curve["Spot"], 60)].iloc[0]
+                above = curve.loc[np.isclose(curve["Spot"], 80)].iloc[0]
+                leg, = note["_legs"]
+                fx = note["_mkt"].fx_to_chf
+                coupon = leg.units * leg.strike * note["_note"]["coupon_pa"] * leg.T * fx
+                self.assertAlmostEqual(below["Alternative CHF"], coupon - 40 * leg.units * fx)
+                self.assertAlmostEqual(above["Shares CHF"], -20 * leg.units * fx)
+                if monitoring == "continuous":
+                    self.assertAlmostEqual(above["Alternative CHF"], coupon - 20 * leg.units * fx)
+                    self.assertAlmostEqual(above["Barrier not hit CHF"], coupon)
+                    self.assertTrue(np.isnan(below["Barrier not hit CHF"]))
+                else:
+                    self.assertAlmostEqual(above["Alternative CHF"], coupon)
+                    self.assertNotIn("Barrier not hit CHF", curve.columns)
+                self.assertTrue(np.isfinite(alt_mod.greeks_curve(note).to_numpy()).all())
 
 
 class PackageRiskTests(unittest.TestCase):

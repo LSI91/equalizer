@@ -15,8 +15,10 @@ Schema (table ``price_history``):
 
 import os
 import sqlite3
+from collections import defaultdict
 from datetime import datetime, timezone
 
+import numpy as np
 import pandas as pd
 
 from . import PortfolioHelpers as ph
@@ -204,6 +206,15 @@ def _business_days_back(end, n: int):
     return pd.bdate_range(end=pd.to_datetime(end), periods=max(1, n))[0]
 
 
+def _restated(old: pd.Series, new: pd.Series, end: pd.Timestamp) -> bool:
+    overlap = pd.concat([old.rename("old"), new.rename("new")], axis=1).dropna()
+    overlap = overlap.loc[overlap.index < end]
+    if len(overlap) > 1:
+        # The newest cached bar may have been written before that day's close.
+        overlap = overlap.loc[overlap.index != old.index.max()]
+    return not np.isclose(overlap["old"], overlap["new"], rtol=1e-5, atol=1e-8).all()
+
+
 def get_history_panel(
     identifiers,
     start,
@@ -212,6 +223,8 @@ def get_history_panel(
     fetch_fn=None,
     db_path: str | None = None,
     refresh_days: int = REFRESH_BUSINESS_DAYS,
+    *,
+    restatement_aware: bool = False,
 ) -> pd.DataFrame:
     """Read local history, fetch only missing ranges, refresh the most recent
     ``refresh_days`` business days, upsert, and return the combined panel.
@@ -233,9 +246,10 @@ def get_history_panel(
     start_ts = pd.to_datetime(start)
     end_ts = pd.to_datetime(end)
 
-    existing = read_history(identifiers, field, start_ts, end_ts, db_path=db_path)
-    refresh_start = _business_days_back(end_ts, refresh_days)
     coverage = read_coverage(identifiers, field, db_path=db_path)
+    cache_start = min([start_ts, *coverage.values()]) if restatement_aware else start_ts
+    existing = read_history(identifiers, field, cache_start, end_ts, db_path=db_path)
+    refresh_start = _business_days_back(end_ts, refresh_days)
 
     # Determine, per identifier, the earliest date we must (re)fetch.
     fetch_start_per: dict[str, pd.Timestamp] = {}
@@ -252,31 +266,55 @@ def get_history_panel(
         last = present.index.max()
 
         need_start = start_ts if (first > start_ts and not covered) else None  # backfill the head gap
-        recent = min(refresh_start, last)                    # always refresh recent tail
+        # A stale adjusted series needs overlap with old closes, not just its newest cached point.
+        anchor = _business_days_back(last, refresh_days) if restatement_aware and last <= refresh_start else last
+        recent = min(refresh_start, anchor)
         need_start = recent if need_start is None else min(need_start, recent)
         fetch_start_per[ident] = need_start
 
-    to_fetch = [t for t, s in fetch_start_per.items() if s is not None and s <= end_ts]
-
-    if to_fetch:
-        global_start = min(fetch_start_per[t] for t in to_fetch)
+    def fetch(tickers, since):
         try:
-            fetched = fetch_fn(
-                to_fetch,
-                global_start.strftime("%Y-%m-%d"),
-                end_ts.strftime("%Y-%m-%d"),
-            )
+            result = fetch_fn(tickers, since.strftime("%Y-%m-%d"), end_ts.strftime("%Y-%m-%d"))
         except Exception as exc:  # pragma: no cover - depends on Bloomberg
             print(f"price_store: Bloomberg fetch failed: {exc}")
-            fetched = pd.DataFrame()
+            return pd.DataFrame()
+        return result if result is not None else pd.DataFrame()
 
-        if fetched is not None and not fetched.empty:
-            upsert_observations(_wide_to_long(fetched, field), db_path=db_path)
-            # Only a batch that returned data proves the source answered; ids
-            # without rows then genuinely have no history before their start.
-            full = [t for t in to_fetch if fetch_start_per[t] <= start_ts]
-            if full:
-                record_coverage(full, field, start_ts, db_path=db_path)
+    batches = defaultdict(list)
+    to_fetch = [t for t, s in fetch_start_per.items() if s <= end_ts]
+    if restatement_aware:
+        for ticker in to_fetch:
+            batches[fetch_start_per[ticker]].append(ticker)
+    elif to_fetch:
+        batches[min(fetch_start_per[t] for t in to_fetch)] = to_fetch
+
+    for since, tickers in batches.items():
+        fetched = fetch(tickers, since)
+        if fetched.empty:
+            continue
+        if restatement_aware:
+            accepted = {}
+            for ticker in tickers:
+                if ticker not in fetched:
+                    continue
+                new = fetched[ticker].dropna()
+                old = existing[ticker].dropna() if ticker in existing else pd.Series(dtype=float)
+                if not old.empty and _restated(old, new, end_ts):
+                    rebuild_start = min(start_ts, old.index.min(), coverage.get(ticker, start_ts))
+                    if since > rebuild_start:
+                        rebuilt = fetch([ticker], rebuild_start)
+                        new = rebuilt[ticker].dropna() if ticker in rebuilt else pd.Series(dtype=float)
+                    # Do not stitch different adjustment bases if the rebuild is incomplete.
+                    if not old.index.union(fetched[ticker].dropna().index).isin(new.index).all():
+                        continue
+                accepted[ticker] = new
+            fetched = pd.DataFrame(accepted)
+        upsert_observations(_wide_to_long(fetched, field), db_path=db_path)
+        # For adjusted series, an absent/failed ticker must not be marked covered.
+        full = [t for t in tickers if fetch_start_per[t] <= start_ts
+                and (not restatement_aware or (t in fetched and fetched[t].notna().any()))]
+        if full:
+            record_coverage(full, field, start_ts, db_path=db_path)
 
     panel = read_history(identifiers, field, start_ts, end_ts, db_path=db_path)
 

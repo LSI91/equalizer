@@ -30,6 +30,7 @@ from helpers import overlays as ov
 from helpers import params as P
 from helpers import risk as rk
 from helpers import stress as stress_mod
+from helpers import ui
 from helpers import vol as vol_mod
 
 # Cleared when the portfolio selection changes.
@@ -82,7 +83,14 @@ def market_panel(positions: pd.DataFrame, key: str):
     odf = _overlay_df()
     sig = ec.data_signature(positions, values, odf)
     md = st.session_state.eq_md
-    c1, c2 = st.columns([1, 3])
+    refresh_peers = False
+    if key in ("rec", "risk"):
+        c1, peer_control, c2 = st.columns([1, 1, 3])
+        refresh_peers = peer_control.button("Refresh peer lists", key=f"eq_peers_{key}", width="stretch",
+                                            disabled=md is None, help="Reload Bloomberg peer membership now and "
+                                            "refresh market data. Existing lists are kept if Bloomberg fails.")
+    else:
+        c1, c2 = st.columns([1, 3])
     with c1:
         clicked = st.button("Load market data" if md is None else "Refresh market data", key=f"eq_load_{key}",
                             type="primary" if md is None else "secondary", width="stretch")
@@ -97,10 +105,10 @@ def market_panel(positions: pd.DataFrame, key: str):
                                  "or lookback): refresh to include it.")
             else:
                 st.caption(msg)
-    if clicked:
+    if clicked or refresh_peers:
         with st.spinner("Loading Bloomberg data (a new universe can take about a minute)..."):
             try:
-                md = ec.load_market(positions, values, odf, session=dc.bloomberg_session())
+                md = ec.load_market(positions, values, odf, session=dc.bloomberg_session(), refresh_peers=refresh_peers)
             except Exception as exc:  # noqa: BLE001 - surfaced to the user
                 _show_error("Market data load failed", exc)
                 return st.session_state.eq_md
@@ -109,6 +117,8 @@ def market_panel(positions: pd.DataFrame, key: str):
         st.session_state.eq_md_loaded_at = datetime.now()
         st.session_state.eq_ctx_key = None
         st.session_state.eq_res_key = None
+        # The controls above were drawn before the load; redraw so they show the loaded state.
+        st.rerun()
     return st.session_state.eq_md
 
 
@@ -160,27 +170,26 @@ def _weights(ctx: dict) -> pd.Series:
 
 
 def _status_style(value):
-    return {"BREACH": "background-color: #f5b7b1", "WARN": "background-color: #fcf3cf"}.get(value, "")
+    return ui.status_style(value)
 
 
 def _pnl_style(value):
-    if isinstance(value, (int, float)) and np.isfinite(value):
-        return "color: #c0392b" if value < 0 else "color: #1e8449"
-    return ""
+    return ui.pnl_style(value)
 
 
 def _stress_table(df: pd.DataFrame):
     st.dataframe(df.style.format("{:,.0f}").map(_pnl_style), width="stretch")
 
 
-def _metric(col, label, before, after, fmt, scale=1.0, unit="", inverse=True):
+def _metric(col, label, before, after, fmt, scale=1.0, unit="", inverse=True, help=None):
     if after is None or not np.isfinite(after):
-        col.metric(label, "n/a")
+        col.metric(label, "n/a", help=help, border=True)
         return
     delta = None
     if before is not None and np.isfinite(before):
         delta = f"{(after - before) * scale:+.2f}{unit}"
-    col.metric(label, fmt.format(after), delta, delta_color="inverse" if inverse else "normal")
+    col.metric(label, fmt.format(after), delta, delta_color="inverse" if inverse else "normal", help=help,
+               border=True)
 
 
 def _excel_bytes(sheets: list) -> bytes:
@@ -248,13 +257,72 @@ def log_decisions(trades: pd.DataFrame, selected_ranks, chosen: list, status: st
 def _payoff_chart(alt: dict):
     pc = alt_mod.payoff_curve(alt)
     fig = go.Figure()
-    fig.add_trace(go.Scatter(x=pc["Spot %"] * 100, y=pc["Alternative CHF"], name=alt["Structure"]))
-    fig.add_trace(go.Scatter(x=pc["Spot %"] * 100, y=pc["Shares CHF"], name="Shares only", line=dict(dash="dash")))
-    fig.add_hline(y=0, line_color="#888", line_width=1)
-    fig.update_layout(height=380, margin=dict(l=10, r=10, t=40, b=10), title=f"{alt['Ticker']}: {alt['Structure']}",
-                      xaxis_title="Spot move at expiry (%)", yaxis_title="P&L vs today (CHF)", hovermode="x unified",
-                      legend=dict(orientation="h", y=-0.2))
+    after_hit = "Barrier not hit CHF" in pc
+    fig.add_trace(go.Scatter(x=pc["Spot %"], y=pc["Alternative CHF"], line=dict(color=ui.BLUE),
+                             name="Alternative: barrier hit" if after_hit else "Alternative"))
+    fig.add_trace(go.Scatter(x=pc["Spot %"], y=pc["Shares CHF"], name="Shares only",
+                             line=dict(color=ui.AMBER, dash="dash")))
+    if after_hit:
+        fig.add_trace(go.Scatter(x=pc["Spot %"], y=pc["Barrier not hit CHF"], name="Alternative: barrier not hit",
+                                 line=dict(color=ui.GREEN)))
+    fig.update_xaxes(title_text="Spot move at expiry", tickformat=".0%")
+    fig.update_yaxes(title_text="P&L from today (CHF)", zeroline=True)
+    fig.update_layout(height=420, margin=dict(l=10, r=10, t=45, b=10), title="Payoff at expiry",
+                      hovermode="x unified", legend=dict(orientation="h", y=-0.2))
     st.plotly_chart(fig, width="stretch")
+
+
+def _greeks_chart(alt: dict):
+    gc = alt_mod.greeks_curve(alt)
+    titles = ("Delta (shares)", "Gamma (shares per 1% move)", "Vega (CHF/vol pt)", "Theta (CHF/day)")
+    fig = make_subplots(rows=2, cols=2, shared_xaxes="all", subplot_titles=titles,
+                        horizontal_spacing=0.16, vertical_spacing=0.18)
+    for i, title in enumerate(titles):
+        row, col = i // 2 + 1, i % 2 + 1
+        fig.add_trace(go.Scatter(x=gc["Spot %"], y=gc[title], name="Alternative", legendgroup="alt",
+                                 showlegend=i == 0, line=dict(color=ui.BLUE)), row=row, col=col)
+        shares = gc["Shares only delta"] if i == 0 else np.zeros(len(gc))
+        fig.add_trace(go.Scatter(x=gc["Spot %"], y=shares, name="Shares only", legendgroup="shares",
+                                 showlegend=i == 0, line=dict(color=ui.AMBER, dash="dash")), row=row, col=col)
+        fig.update_xaxes(tickformat=".0%", title_text="Spot move" if row == 2 else None, row=row, col=col)
+    fig.update_annotations(font_size=12)
+    fig.update_layout(height=420, margin=dict(l=10, r=10, t=75, b=10), title="Greeks across spot (today)",
+                      hovermode="x unified", legend=dict(orientation="h", y=-0.24))
+    st.plotly_chart(fig, width="stretch")
+
+
+def _eligibility_help(values: dict) -> str:
+    rich, cheap, steep, oi = (P.get(values, f"vol.{key}") for key in
+                              ("iv_rich_pct", "iv_cheap_pct", "skew_steep_pct", "min_open_interest"))
+    return (
+        f"Listed options need 3M ATM IV and at least {oi:,.0f} total call + put open interest. "
+        f"Rich IV is at or above percentile {rich:g}; cheap IV is at or below {cheap:g}; "
+        f"steep put skew is at or above {steep:g}.\n\n"
+        "Covered calls need rich IV; cash-secured puts need rich IV or steep skew; risk reversals need steep skew; "
+        "long calls need cheap IV; collars must not be flagged as steep skew; put spreads must not be flagged "
+        "as rich IV. Reverse convertibles need rich IV and an IV surface. Hold ideas also pass the listed-liquidity "
+        "screen. Structures must be enabled and match the trade intent. Eligibility is not a guardrail pass."
+    )
+
+
+@st.fragment
+def _alternative_charts(ids: list, by_id: dict, default: int, key: str):
+    """Chart picker plus payoff / Greeks; a fragment so switching the charted idea skips a full rerun."""
+    pid = st.selectbox("Alternative to chart", ids, index=ids.index(default), key=key,
+                       format_func=lambda i: f"{i}: {by_id[i]['Ticker']} - {by_id[i]['Structure']} "
+                                             f"({by_id[i]['Intent']})")
+    alt = by_id[pid]
+    payoff, greeks = st.columns(2)
+    with payoff.container(border=True):
+        _payoff_chart(alt)
+        st.caption("P&L on the shares affected by this decision and any option or note legs. "
+                   "The dashed line is what remains after the share trade (or holding without an overlay). "
+                   "Excludes dividends, cash interest and trading costs.")
+    with greeks.container(border=True):
+        _greeks_chart(alt)
+        st.caption("Spot scenarios keep today's tenor, strike IVs and FX fixed. For notes, these are option "
+                   "sensitivities only, excluding issuer and funding risk; above a continuous barrier the "
+                   "Greeks assume it has not yet been hit.")
 
 
 def tab_recommendations(portfolios: tuple):
@@ -272,17 +340,31 @@ def tab_recommendations(portfolios: tuple):
     rkey = st.session_state.eq_res_key
 
     c = st.columns(5)
-    c[0].metric("Equity sleeve (CHF)", f"{ctx['sleeve']:,.0f}")
-    _metric(c[1], "Ex-ante vol", rb.get("vol"), ra.get("vol"), "{:.1%}", 100, " pts")
+    c[0].metric("Equity sleeve (CHF)", f"{ctx['sleeve']:,.0f}", border=True)
+    _metric(c[1], "Realized vol (annualized)", rb.get("vol"), ra.get("vol"), "{:.1%}", 100, " pts",
+            help="Annualized historical covariance of weekly CHF returns over the configured lookback, applied to "
+                 "current and post-sheet weights. After is hypothetical. Holdings without price coverage are excluded.")
     _metric(c[2], "Beta", rb.get("beta"), ra.get("beta"), "{:.2f}")
-    _metric(c[3], "Effective N", rb.get("effective_n"), ra.get("effective_n"), "{:.1f}", inverse=False)
-    c[4].metric("Cash after sheet (CHF)", f"{res['cash_after']:,.0f}")
-    st.caption("Before vs after the full trade sheet. The package check below reflects your selection.")
+    _metric(c[3], "Effective N", rb.get("effective_n"), ra.get("effective_n"), "{:.1f}", inverse=False,
+            help="Equivalent number of equal-weight holdings: 1 / sum(weight squared), using positive weights "
+                 "rescaled to sum to 100%. This measures concentration, not correlations.")
+    c[4].metric("Cash after share sheet (CHF)", f"{res['cash_after']:,.0f}", border=True,
+                help="Configured available cash + share sale proceeds - share purchases - estimated trading costs. "
+                     "Uses rows marked On sheet, not your selections, option premiums or collateral.")
+    st.caption("Current vs after all rows marked On sheet. The package check below reflects your selection.")
+
+    score_help = ("50/50 blend of the stock's standalone score and its score vs its Bloomberg-supplied peers. "
+                  "Uses whichever score is available if the other is missing. "
+                  "Mixes valuation, momentum, EPS revisions, recent return, trend and drawdown with the weights "
+                  "in Parameters. See Risk & signals for the breakdown.")
 
     with st.expander("Targets and drift", expanded=False):
-        st.dataframe(res["targets"].sort_values("Drift", key=abs, ascending=False), width="stretch",
-                     column_config={"Weight": PCT, "Target": PCT, "Drift": PCT,
-                                    "Score": st.column_config.NumberColumn(format="%.2f")})
+        tg = res["targets"].sort_values("Drift", key=abs, ascending=False)
+        st.dataframe(tg, width="stretch",
+                     column_config={"Weight": ui.bar_column(tg[["Weight", "Target"]], "percent"),
+                                    "Target": ui.bar_column(tg[["Weight", "Target"]], "percent"),
+                                    "Drift": ui.bar_column(tg["Drift"], "percent", signed=True),
+                                    "Score": ui.bar_column(tg["Score"], "%.2f", signed=True, help=score_help)})
 
     st.subheader("Trade sheet (shares)")
     selected_ranks = []
@@ -291,12 +373,23 @@ def tab_recommendations(portfolios: tuple):
     else:
         view = trades.copy()
         view.insert(0, "Select", view["On sheet"].astype(bool))
+        # Direction is carried by Action; the bar shows size.
+        view["Notional CHF"] = view["Notional CHF"].abs()
+        weights = view[["Weight now", "Target", "Weight after"]]
+        amber = dict(color=ui.AMBER)
         edited = st.data_editor(
-            view, hide_index=True, width="stretch", key=f"eq_trades_{rkey}",
-            disabled=[col for col in view.columns if col != "Select"],
-            column_config={"Weight now": PCT, "Target": PCT, "Weight after": PCT, "Notional CHF": CHF, "Cost CHF": CHF,
-                           "Score": st.column_config.NumberColumn(format="%.2f"),
-                           "% ADV": st.column_config.NumberColumn(format="%.1f%%"),
+            ui.styled(view, "Action"), hide_index=True, width="stretch",
+            key=f"eq_trades_{rkey}", disabled=[col for col in view.columns if col != "Select"],
+            column_config={"Weight now": ui.bar_column(weights, "percent"),
+                           "Target": ui.bar_column(weights, "percent"),
+                           "Weight after": ui.bar_column(weights, "percent"),
+                           "Notional CHF": ui.bar_column(view["Notional CHF"], "%,d",
+                                                         help="Trade size in CHF; the direction is in Action."),
+                           "Score": ui.bar_column(view["Score"], "%.2f", signed=True, help=score_help),
+                           "Cost CHF": ui.bar_column(view["Cost CHF"], "%,d", **amber),
+                           "% ADV": ui.bar_column(view["% ADV"], "percent", **amber,
+                                                  help="Trade quantity as a share of 30-day average daily volume."),
+                           "Days to execute": ui.bar_column(view["Days to execute"], "%d", **amber),
                            "Quantity": st.column_config.NumberColumn(format="%,d")},
         )
         selected_ranks = edited.loc[edited["Select"], "Rank"].astype(int).tolist()
@@ -304,7 +397,7 @@ def tab_recommendations(portfolios: tuple):
                    "below the ticket or priority limits.")
 
     st.subheader("Implementation alternatives")
-    eligible_only = st.toggle("Eligible only", value=True, key="eq_alt_eligible")
+    eligible_only = st.toggle("Eligible only", value=True, key="eq_alt_eligible", help=_eligibility_help(values))
     adf = alt_mod.to_frame(alts, eligible_only)
     by_id = {a["Id"]: a for a in alts}
     sel_ids = []
@@ -315,10 +408,16 @@ def tab_recommendations(portfolios: tuple):
         edited_a = st.data_editor(
             adf, hide_index=True, width="stretch", key=f"eq_alts_{rkey}_{eligible_only}",
             disabled=[col for col in adf.columns if col != "Select"],
-            column_config={"Option notional CHF": CHF, "Premium CHF": CHF, "Delta-eq CHF": CHF, "Cash now CHF": CHF,
-                           "Cash reserved CHF": CHF, "Premium % p.a.": PCT,
+            column_config={"Option notional CHF": ui.bar_column(adf["Option notional CHF"], "%,d"),
+                           "Premium CHF": ui.bar_column(adf["Premium CHF"], "%,d", signed=True,
+                                                        help="Positive = premium received, negative = paid."),
+                           "Delta-eq CHF": CHF, "Cash now CHF": CHF,
+                           "Cash reserved CHF": CHF,
+                           "Premium % p.a.": ui.bar_column(adf["Premium % p.a."], "percent", signed=True),
                            "Delta vs share trade": st.column_config.NumberColumn(format="%.2f"),
-                           "Vega CHF/pt": CHF, "Theta CHF/day": CHF},
+                           "Vega CHF/pt": CHF, "Theta CHF/day": CHF,
+                           "Breakevens": st.column_config.TextColumn(help="Trade-level estimate; the chart also "
+                                                                    "includes retained shares.")},
         )
         picked = edited_a[edited_a["Select"]]
         dup = picked[picked.duplicated(["Ticker", "Intent"], keep="first")]
@@ -328,10 +427,7 @@ def tab_recommendations(portfolios: tuple):
         sel_ids = picked.drop_duplicates(["Ticker", "Intent"])["Id"].astype(int).tolist()
         ids = adf["Id"].astype(int).tolist()
         default = sel_ids[0] if sel_ids else ids[0]
-        pid = st.selectbox("Payoff at expiry", ids, index=ids.index(default), key=f"eq_payoff_{rkey}_{eligible_only}",
-                           format_func=lambda i: f"{i}: {by_id[i]['Ticker']} - {by_id[i]['Structure']} "
-                                                 f"({by_id[i]['Intent']})")
-        _payoff_chart(by_id[pid])
+        _alternative_charts(ids, by_id, default, f"eq_payoff_{rkey}_{eligible_only}")
 
     st.subheader("Package check")
     include_book = st.toggle("Include the existing overlay book", value=True, key="eq_include_book")
@@ -371,11 +467,11 @@ def tab_recommendations(portfolios: tuple):
     st.subheader("Actions")
     a1, a2, a3 = st.columns(3)
     with a1:
-        if st.button("Send share trades to Trade Entry", width="stretch", disabled=pkg["share_trades"].empty,
-                     help="Appends the package's share trades (alternatives excluded) to Trade Entry, so Pre-Trade "
-                          "Check and Scenario Analysis use them."):
+        if st.button("Send share trades to Trade entry", width="stretch", disabled=pkg["share_trades"].empty,
+                     help="Appends the package's share trades (alternatives excluded) to Trade entry, so Pre-trade "
+                          "check and Scenario analysis use them."):
             n = push_to_trade_entry(pkg["share_trades"], h)
-            st.success(f"{n} trade(s) added to Trade Entry.")
+            st.success(f"{n} trade(s) added to Trade entry.")
     with a2:
         status = st.selectbox("Log selected trades as", dlog.STATUSES, key="eq_log_status")
         if st.button("Log decisions", width="stretch", disabled=not selected_ranks):
@@ -405,7 +501,7 @@ def tab_recommendations(portfolios: tuple):
 # ---------------------------------------------------------------------------
 
 def tab_risk(portfolios: tuple):
-    st.header("Risk & Signals")
+    st.header("Risk & signals")
     positions, ctx, _ = _prepare(portfolios, "risk")
     if ctx is None:
         return
@@ -416,10 +512,11 @@ def tab_risk(portfolios: tuple):
         return
     decomp, summ = rk.decompose(w, ctx["cov"], ctx["betas"])
     c = st.columns(4)
-    c[0].metric("Ex-ante vol", f"{summ.get('vol', np.nan):.1%}")
-    c[1].metric("Beta", f"{summ.get('beta', np.nan):.2f}")
-    c[2].metric("Effective N", f"{summ.get('effective_n', np.nan):.1f}")
-    c[3].metric("Weight covered by history", f"{summ.get('covered_weight', np.nan):.1%}")
+    c[0].metric("Realized vol (annualized)", f"{summ.get('vol', np.nan):.1%}", border=True,
+                help="Annualized historical covariance of weekly CHF returns over the configured lookback.")
+    c[1].metric("Beta", f"{summ.get('beta', np.nan):.2f}", border=True)
+    c[2].metric("Effective N", f"{summ.get('effective_n', np.nan):.1f}", border=True)
+    c[3].metric("Weight covered by history", f"{summ.get('covered_weight', np.nan):.1%}", border=True)
 
     decomp = decomp.join(h[["Description", "Sector"]], how="left").sort_values("Risk contrib", ascending=False)
     st.subheader("Risk decomposition")
@@ -428,10 +525,14 @@ def tab_risk(portfolios: tuple):
                      go.Bar(x=top.index, y=top["% of risk"] * 100, name="% of risk")])
     fig.update_layout(barmode="group", height=360, margin=dict(l=10, r=10, t=20, b=10), yaxis_title="%",
                       legend=dict(orientation="h", y=1.1))
-    st.plotly_chart(fig, width="stretch")
+    with st.container(border=True):
+        st.plotly_chart(fig, width="stretch")
+    shares = decomp[["Weight", "% of risk"]]
     st.dataframe(decomp[["Description", "Sector"] + [col for col in decomp.columns if col not in ("Description", "Sector")]],
                  width="stretch",
-                 column_config={"Weight": PCT, "Vol": PCT, "MCR": PCT, "Risk contrib": PCT, "% of risk": PCT,
+                 column_config={"Weight": ui.bar_column(shares, "percent"), "Vol": PCT, "MCR": PCT,
+                                "Risk contrib": ui.bar_column(decomp["Risk contrib"], "percent", signed=True),
+                                "% of risk": ui.bar_column(shares, "percent", color=ui.AMBER),
                                 "Risk / weight": st.column_config.NumberColumn(format="%.2f"),
                                 "Beta": st.column_config.NumberColumn(format="%.2f")})
 
@@ -439,7 +540,8 @@ def tab_risk(portfolios: tuple):
     with s1:
         st.subheader("Sectors")
         sec = decomp.groupby("Sector", dropna=False)[["Weight", "% of risk"]].sum().sort_values("Weight", ascending=False)
-        st.dataframe(sec, width="stretch", column_config={"Weight": PCT, "% of risk": PCT})
+        st.dataframe(sec, width="stretch", column_config={"Weight": ui.bar_column(sec, "percent"),
+                                                          "% of risk": ui.bar_column(sec, "percent", color=ui.AMBER)})
     with s2:
         st.subheader("Correlation clusters")
         cs = rk.cluster_summary(ctx["clusters"], w, ctx["returns"], names=h["Description"].to_dict())
@@ -459,11 +561,26 @@ def tab_risk(portfolios: tuple):
             st.dataframe(fb.join(h["Description"], how="left"), width="stretch")
 
     st.subheader("Signals")
+    st.caption("Score blends Absolute and Peer 50/50 when both are available. Each peer input needs at least "
+               "three Bloomberg peers with usable data. Peer-only names are never trade candidates.")
     sigs = ctx["signals"].join(h[["Description"]], how="left")
-    sigs = sigs[["Description"] + [col for col in sigs.columns if col != "Description"]].sort_values("Score")
+    first = ["Description", "Score", "Absolute score", "Peer score", "Bloomberg peer count", "Peer signals available"]
+    sigs = sigs[first + [col for col in sigs.columns if col not in first]].sort_values("Score")
+    scores = sigs[["Score", "Absolute score", "Peer score"]]
     st.dataframe(sigs, width="stretch",
-                 column_config={k: PCT for k in ("Momentum 12-1m", "EPS revision", "Rel. strength", "vs 200d MA",
-                                                 "Drawdown 52w")})
+                 column_config={**{k: PCT for k in ("Momentum 12-1m", "EPS revision", "Return (RS window)",
+                                                    "Rel. strength", "vs 200d MA", "Drawdown 52w")},
+                                **{k: ui.bar_column(scores, "%.2f", signed=True) for k in scores.columns}})
+    with st.expander("Bloomberg peer lists"):
+        md = ctx["md"]
+        rows = [{"Ticker": t, "Fetched (UTC)": entry.fetched_at.strftime("%Y-%m-%d %H:%M"),
+                 "Bloomberg list": ", ".join(entry.tickers) or "No peers returned",
+                 "Scoring peer group": ", ".join(md.peer_groups.get(t, ())) or "None"}
+                for t, entry in md.peer_lists.items()]
+        if rows:
+            st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
+        else:
+            st.caption("No Bloomberg peer lists available. Scores use the standalone signals.")
 
     st.subheader("ETF look-through overlap")
     if st.toggle("Compute overlap between funds and direct holdings", value=False, key="eq_overlap"):
@@ -484,7 +601,7 @@ def tab_risk(portfolios: tuple):
 # ---------------------------------------------------------------------------
 
 def tab_vol_dashboard(portfolios: tuple):
-    st.header("Vol Dashboard")
+    st.header("Vol dashboard")
     _, ctx, _ = _prepare(portfolios, "vol")
     if ctx is None:
         return
@@ -508,12 +625,13 @@ def tab_vol_dashboard(portfolios: tuple):
                                      marker=dict(size=size), text=grp.index,
                                      hovertemplate="%{text}<br>IV pct %{x:.0f}<br>Skew pct %{y:.0f}<extra></extra>"))
         v = _values()
-        fig.add_vline(x=float(P.get(v, "vol.iv_rich_pct")), line_dash="dot", line_color="#888")
-        fig.add_vline(x=float(P.get(v, "vol.iv_cheap_pct")), line_dash="dot", line_color="#888")
-        fig.add_hline(y=float(P.get(v, "vol.skew_steep_pct")), line_dash="dot", line_color="#888")
+        fig.add_vline(x=float(P.get(v, "vol.iv_rich_pct")), line_dash="dot", line_color=ui.MUTED)
+        fig.add_vline(x=float(P.get(v, "vol.iv_cheap_pct")), line_dash="dot", line_color=ui.MUTED)
+        fig.add_hline(y=float(P.get(v, "vol.skew_steep_pct")), line_dash="dot", line_color=ui.MUTED)
         fig.update_layout(height=420, margin=dict(l=10, r=10, t=20, b=10), xaxis_title="ATM IV percentile",
                           yaxis_title="Put skew percentile", xaxis_range=[0, 100], yaxis_range=[0, 100])
-        st.plotly_chart(fig, width="stretch")
+        with st.container(border=True):
+            st.plotly_chart(fig, width="stretch")
 
     st.dataframe(shown, width="stretch",
                  column_config={"Weight": PCT, "Div yield": st.column_config.NumberColumn(format="%.2f%%"),
@@ -538,7 +656,8 @@ def tab_vol_dashboard(portfolios: tuple):
     fig.update_layout(height=480, margin=dict(l=10, r=10, t=20, b=10), hovermode="x unified")
     fig.update_yaxes(title_text="IV (vol pts)", row=1, col=1)
     fig.update_yaxes(title_text="Skew", row=2, col=1)
-    st.plotly_chart(fig, width="stretch")
+    with st.container(border=True):
+        st.plotly_chart(fig, width="stretch")
 
 
 # ---------------------------------------------------------------------------
@@ -546,7 +665,7 @@ def tab_vol_dashboard(portfolios: tuple):
 # ---------------------------------------------------------------------------
 
 def tab_overlays(portfolios: tuple):
-    st.header("Overlay Book")
+    st.header("Overlay book")
     st.caption("Listed options and reverse convertibles held against the equity sleeve, saved to "
                "config/overlays.json. Options: Quantity = number of underlying shares (contracts x multiplier). "
                "Reverse convertible: Quantity = nominal in the underlying's quote currency.")
@@ -627,7 +746,7 @@ def tab_overlays(portfolios: tuple):
 # ---------------------------------------------------------------------------
 
 def tab_decision_log():
-    st.header("Decision Log")
+    st.header("Decision log")
     st.caption("Logged recommendations with their reference price. P&L vs do-nothing: for accepted trades, what the "
                "trade earned; for rejected or proposed ideas, what acting would have earned.")
     log = dlog.read()
@@ -650,8 +769,11 @@ def tab_decision_log():
         c = st.columns(len(dlog.STATUSES))
         for col, s in zip(c, dlog.STATUSES):
             val = view.loc[view["status"] == s, "P&L vs do-nothing CHF"].sum(min_count=1)
-            col.metric(f"{s}: P&L vs do-nothing (CHF)", "n/a" if pd.isna(val) else f"{val:,.0f}")
-    st.dataframe(view, width="stretch", hide_index=True,
+            col.metric(f"{s}: P&L vs do-nothing (CHF)", "n/a" if pd.isna(val) else f"{val:,.0f}", border=True)
+    styled = ui.styled(view, "action")
+    if "P&L vs do-nothing CHF" in view.columns:
+        styled = styled.map(ui.pnl_style, subset=["P&L vs do-nothing CHF"])
+    st.dataframe(styled, width="stretch", hide_index=True,
                  column_config={"notional_chf": CHF, "P&L vs do-nothing CHF": CHF, "Move %": PCT})
 
     u1, u2, u3 = st.columns([2, 1, 1])

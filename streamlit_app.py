@@ -6,6 +6,7 @@ import plotly.express as px
 from helpers import PortfolioHelpers as ph
 from helpers import data_cache as dc
 from helpers import scenario as sc
+from helpers import ui
 import equalizer_tabs as eqt
 from datetime import datetime, timedelta
 import re
@@ -13,22 +14,12 @@ import copy
 
 # Page configuration
 st.set_page_config(
-    page_title="Equalizer - Equity Analysis",
+    page_title="Equalizer",
+    page_icon=":material/equalizer:",
     layout="wide",
     initial_sidebar_state="collapsed"
 )
-
-# Apply custom theme
-st.markdown("""
-<style>
-    [data-testid="stMetricValue"] {
-        font-size: 28px;
-    }
-    [data-testid="stMetricLabel"] {
-        font-size: 14px;
-    }
-</style>
-""", unsafe_allow_html=True)
+st.logo(str(ui.LOGO_PATH), size="large")
 
 # Initialize session state
 # Keep each workflow fully namespaced so one view cannot overwrite the other.
@@ -50,8 +41,6 @@ if "scenario_last_status" not in st.session_state:
     st.session_state.scenario_last_status = None
 if "lookthrough_enabled" not in st.session_state:
     st.session_state.lookthrough_enabled = False
-if "selected_workflow" not in st.session_state:
-    st.session_state.selected_workflow = "Recommendations"
 if "trade_entries" not in st.session_state:
     st.session_state.trade_entries = pd.DataFrame(
         columns=["Action", "Ticker", "Custom ticker", "Quantity", "Position currency"]
@@ -99,20 +88,35 @@ def render_portfolio_selector() -> bool:
         format_func=ph.portfolio_label,
         key="selected_portfolios",
         on_change=_clear_selection_dependent_results,
+        placeholder="Select portfolios",
+        label_visibility="collapsed",
         help=(
             "Select one portfolio to view it alone, or several to aggregate them. "
             "Only equity positions (Actions, Produit structuré action, Fonds actions) are loaded."
         ),
     )
-    if not selected:
-        st.warning("Select at least one portfolio.")
-        return False
+    return bool(selected)
 
-    if len(selected) == 1:
-        st.caption(f"Viewing portfolio {ph.portfolio_label(selected[0])}.")
-    else:
-        st.caption(f"Aggregating {len(selected)} portfolios: " + ", ".join(ph.portfolio_label(p) for p in selected) + ".")
-    return True
+
+def render_header():
+    """Portfolio selector plus a status slot filled after the page runs, so it reflects a load done this run.
+
+    Returns (has_selection, status_slot).
+    """
+    selector, status = st.columns([3, 2], vertical_alignment="center")
+    with selector:
+        ok = render_portfolio_selector()
+    slot = status.empty()
+    if not ok and ph.list_portfolio_files():
+        st.info("Select at least one portfolio to start.")
+    return ok, slot
+
+
+def render_status(slot):
+    slot.markdown(
+        ui.status_badges(st.session_state.get("eq_md_loaded_at"), ui.bloomberg_reachable()),
+        text_alignment="right",
+    )
 
 
 def _empty_trade_entries_df() -> pd.DataFrame:
@@ -290,7 +294,7 @@ def _load_current_and_proposed_positions(lookthrough_enabled=False):
 
 def tab_trade_entry():
     """Trade Entry Tab used to build the proposed portfolio across the app."""
-    st.header("Trade Entry")
+    st.header("Trade entry")
     st.caption(
         "Enter proposed trades. The new portfolio is computed as current portfolio +/- these trades and used by the other tabs."
     )
@@ -369,8 +373,8 @@ def tab_trade_entry():
         st.info("No trades entered")
         return
 
-    st.subheader("Applied Trade Deltas")
-    st.dataframe(current_trades, use_container_width=True, hide_index=True)
+    st.subheader("Applied trade deltas")
+    st.dataframe(ui.styled(current_trades, "Action"), use_container_width=True, hide_index=True)
 
 
 def is_iban(identifier: str) -> bool:
@@ -1054,29 +1058,29 @@ def render_pre_trade_results(portfolio_data):
         except Exception:
             return "Error"
 
-    st.subheader("Current Portfolio Metrics")
+    st.subheader("Current portfolio metrics")
     col1, col2, col3 = st.columns(3)
 
     with col1:
-        st.metric("Volatility", safe_format(current_metrics.get("volatility"), ".2%"))
+        st.metric("Volatility", safe_format(current_metrics.get("volatility"), ".2%"), border=True)
     with col2:
-        st.metric("Sharpe Ratio", safe_format(current_metrics.get("sharpe_ratio"), ".2f"))
+        st.metric("Sharpe Ratio", safe_format(current_metrics.get("sharpe_ratio"), ".2f"), border=True)
     with col3:
-        st.metric("Max Drawdown", safe_format(current_metrics.get("drawdown"), ".2%"))
+        st.metric("Max Drawdown", safe_format(current_metrics.get("drawdown"), ".2%"), border=True)
 
     if new_status == "no_trades":
         st.caption("No trades entered. Showing current portfolio analysis only.")
     else:
-        st.subheader("New Portfolio Metrics")
+        st.subheader("New portfolio metrics")
         col1, col2, col3 = st.columns(3)
         with col1:
-            st.metric("Volatility", safe_format(new_metrics.get("volatility"), ".2%"))
+            st.metric("Volatility", safe_format(new_metrics.get("volatility"), ".2%"), border=True)
         with col2:
-            st.metric("Sharpe Ratio", safe_format(new_metrics.get("sharpe_ratio"), ".2f"))
+            st.metric("Sharpe Ratio", safe_format(new_metrics.get("sharpe_ratio"), ".2f"), border=True)
         with col3:
-            st.metric("Max Drawdown", safe_format(new_metrics.get("drawdown"), ".2%"))
+            st.metric("Max Drawdown", safe_format(new_metrics.get("drawdown"), ".2%"), border=True)
 
-    st.subheader("Correlation Analysis")
+    st.subheader("Correlation analysis")
     col1, col2 = st.columns(2) if new_status != "no_trades" else (st.container(), None)
 
     with col1:
@@ -1110,7 +1114,7 @@ def render_pre_trade_results(portfolio_data):
                 st.error("Failed to render new portfolio correlation matrix.")
                 st.exception(e)
 
-    st.subheader("Portfolio Performance")
+    st.subheader("Portfolio performance")
 
     cum_ret_current = current_metrics.get("cumulative_returns", pd.Series(dtype=float))
     cum_ret_new = new_metrics.get("cumulative_returns", pd.Series(dtype=float))
@@ -1168,7 +1172,7 @@ def render_pre_trade_results(portfolio_data):
 
 def tab_pre_trade_check():
     """Pre-Trade Check Tab"""
-    st.markdown("Pre-Trade Check")
+    st.header("Pre-trade check")
 
     data_key = "pre_trade_portfolio_data"
     status_key = "pre_trade_last_status"
@@ -1331,7 +1335,7 @@ def render_portfolio_analysis_results(data):
             )
 
     # Portfolio Analysis Table
-    st.subheader("Full Portfolio Analysis")
+    st.subheader("Full portfolio analysis")
     df_pos_w = df_positions[['Ticker']].copy()
     df_pos_w['weight'] = weights.fillna(0.0)
 
@@ -1381,7 +1385,7 @@ def render_portfolio_analysis_results(data):
     st.dataframe(df_display, use_container_width=True, hide_index=True)
 
     # Top 10 Holdings
-    st.subheader("Top 10 Holdings")
+    st.subheader("Top 10 holdings")
     df_top_10 = (
         df_pos_w.groupby("Ticker", as_index=False)["weight"]
         .sum()
@@ -1394,7 +1398,7 @@ def render_portfolio_analysis_results(data):
     st.dataframe(df_top_10_display, use_container_width=True, hide_index=True)
 
     # PE Buckets
-    st.subheader("Portfolio Weight by PE Bucket")
+    st.subheader("Portfolio weight by P/E bucket")
     pe_bins = [-np.inf, 10, 15, 25, 35, 50, np.inf]
     pe_labels = ["<10", "10-15", "15-25", "25-35", "35-50", ">50"]
 
@@ -1413,7 +1417,7 @@ def render_portfolio_analysis_results(data):
         st.warning(f"Could not display PE chart: {str(e)}")
 
     # IVOL Buckets
-    st.subheader("Portfolio Weight by 3M Implied Vol Bucket")
+    st.subheader("Portfolio weight by 3M implied vol bucket")
     iv_bins = [-np.inf, 10, 20, 30, 40, 60, np.inf]
     iv_labels = ["<10", "10-20", "20-30", "30-40", "40-60", ">60"]
 
@@ -1432,7 +1436,7 @@ def render_portfolio_analysis_results(data):
         st.warning(f"Could not display IVOL chart: {str(e)}")
 
     # GICS Sector Weights
-    st.subheader("Portfolio Weights by GICS Sub-Industry")
+    st.subheader("Portfolio weights by GICS sub-industry")
     try:
         df_merge = pd.merge(df_pos_w, df_merged[['Ticker', 'GICS_SECTOR_NAME']], on='Ticker', how='left')
         df_merge['GICS_SECTOR_NAME'] = df_merge['GICS_SECTOR_NAME'].fillna('Unknown')
@@ -1458,7 +1462,7 @@ def render_portfolio_analysis_results(data):
         st.warning(f"Could not display sector chart: {str(e)}")
 
     # Industry Group Weights
-    st.subheader("Portfolio Weights by Industry Group")
+    st.subheader("Portfolio weights by industry group")
     try:
         df_merge_ig = pd.merge(df_pos_w, df_merged[['Ticker', 'GICS_INDUSTRY_GROUP_NAME']], on='Ticker', how='left')
         df_merge_ig['GICS_INDUSTRY_GROUP_NAME'] = df_merge_ig['GICS_INDUSTRY_GROUP_NAME'].fillna('Unknown')
@@ -1486,7 +1490,7 @@ def render_portfolio_analysis_results(data):
 
 def tab_portfolio_analysis():
     """Portfolio Analysis Tab"""
-    st.header("Portfolio Analysis")
+    st.header("Portfolio analysis")
 
     data_key = "portfolio_analysis_data"
     status_key = "portfolio_analysis_last_status"
@@ -1502,7 +1506,7 @@ def tab_portfolio_analysis():
 
     with col1:
         run_analysis = st.button(
-            "Load Portfolio Analysis",
+            "Load portfolio analysis",
             use_container_width=True,
             key="portfolio_analysis_load_button",
         )
@@ -1731,23 +1735,23 @@ def render_attribution_results(data):
             for t, c in zip(df_attr["Ticker"], pos_ccy)
         ]
 
-    st.subheader("Portfolio Performance Summary")
+    st.subheader("Portfolio performance summary")
 
     col1, col2, col3 = st.columns(3)
 
     with col1:
-        st.metric("1D Portfolio Perf", f"{summary.get('Portfolio Perf 1D', np.nan):.2%}")
+        st.metric("1D Portfolio Perf", f"{summary.get('Portfolio Perf 1D', np.nan):.2%}", border=True)
     with col2:
-        st.metric("2D Portfolio Perf", f"{summary.get('Portfolio Perf 2D', np.nan):.2%}")
+        st.metric("2D Portfolio Perf", f"{summary.get('Portfolio Perf 2D', np.nan):.2%}", border=True)
     with col3:
-        st.metric("5D Portfolio Perf", f"{summary.get('Portfolio Perf 5D', np.nan):.2%}")
+        st.metric("5D Portfolio Perf", f"{summary.get('Portfolio Perf 5D', np.nan):.2%}", border=True)
 
     st.caption(
         "Performance is retrieved directly from Bloomberg reference fields: "
         f"{', '.join(data.get('bbg_fields', []))}."
     )
 
-    st.subheader("Position Attribution")
+    st.subheader("Position attribution")
 
     # Curated display columns only. All raw CSV fields (e.g. "Asset class",
     # "Description", "Position currency", exchange rates, "Total change", ...)
@@ -1959,7 +1963,7 @@ def render_scenario_results(data):
     exist_sum = existing["summary"]
     prop_sum = proposed["summary"] if proposed is not None else None
 
-    st.subheader("Scenario Summary")
+    st.subheader("Scenario summary")
     st.caption(
         "Applied shocks — "
         + ", ".join(f"{f}: {s:+.1%}" for f, s in shocks.items())
@@ -1968,27 +1972,27 @@ def render_scenario_results(data):
     if has_new_trades and prop_sum is not None:
         col1, col2, col3, col4 = st.columns(4)
         with col1:
-            st.metric("Existing P&L", f"{exist_sum['total_pnl']:,.0f}")
+            st.metric("Existing P&L", f"{exist_sum['total_pnl']:,.0f}", border=True)
         with col2:
             st.metric(
                 "Existing Return",
                 f"{exist_sum['scenario_return']:.2%}"
-                if pd.notna(exist_sum["scenario_return"]) else "N/A",
+                if pd.notna(exist_sum["scenario_return"]) else "N/A", border=True
             )
         with col3:
             st.metric(
                 "Proposed P&L",
                 f"{prop_sum['total_pnl']:,.0f}",
-                delta=f"{prop_sum['total_pnl'] - exist_sum['total_pnl']:,.0f}",
+                delta=f"{prop_sum['total_pnl'] - exist_sum['total_pnl']:,.0f}", border=True
             )
         with col4:
             st.metric(
                 "Proposed Return",
                 f"{prop_sum['scenario_return']:.2%}"
-                if pd.notna(prop_sum["scenario_return"]) else "N/A",
+                if pd.notna(prop_sum["scenario_return"]) else "N/A", border=True
             )
 
-        st.subheader("Existing vs Proposed")
+        st.subheader("Existing vs proposed")
         comparison = pd.DataFrame(
             {
                 "Metric": ["Portfolio value", "Scenario value", "Scenario P&L", "Scenario return"],
@@ -2011,21 +2015,22 @@ def render_scenario_results(data):
         st.caption("No trades entered. Showing current portfolio scenario analysis only.")
         col1, col2 = st.columns(2)
         with col1:
-            st.metric("Current P&L", f"{exist_sum['total_pnl']:,.0f}")
+            st.metric("Current P&L", f"{exist_sum['total_pnl']:,.0f}", border=True)
         with col2:
             st.metric(
                 "Current Return",
                 f"{exist_sum['scenario_return']:.2%}"
-                if pd.notna(exist_sum["scenario_return"]) else "N/A",
+                if pd.notna(exist_sum["scenario_return"]) else "N/A", border=True
             )
 
     # Position-level P&L tables.
-    st.subheader("Position-Level Scenario P&L")
+    st.subheader("Position-level scenario P&L")
     if has_new_trades and proposed is not None:
-        view = st.radio(
+        view = st.segmented_control(
             "Portfolio",
             ["Existing", "Proposed"],
-            horizontal=True,
+            default="Existing",
+            required=True,
             key="scenario_position_view",
         )
         result_df = existing["result"] if view == "Existing" else proposed["result"]
@@ -2043,7 +2048,7 @@ def render_scenario_results(data):
         )
 
         # Largest positive / negative contributors.
-        st.subheader("Largest Contributors")
+        st.subheader("Largest contributors")
         contrib = result_df[["security", "pnl", "pnl_contribution"]].copy()
         contrib = contrib.dropna(subset=["pnl"])
 
@@ -2117,7 +2122,7 @@ def render_scenario_results(data):
 
 def tab_scenario():
     """Scenario Analysis Tab (SQLite factor-shock stress test)."""
-    st.header("Scenario Analysis")
+    st.header("Scenario analysis")
 
     data_key = "scenario_data"
     status_key = "scenario_last_status"
@@ -2160,7 +2165,7 @@ def tab_scenario():
         st.warning("No positions with usable market values were found.")
         return
 
-    st.subheader("Risk Factors")
+    st.subheader("Risk factors")
     factors = st.multiselect(
         "Select one or more securities from the database as risk factors",
         options=available,
@@ -2181,7 +2186,7 @@ def tab_scenario():
                     key=f"scenario_shock_{factor}",
                 ) / 100.0
 
-    st.subheader("Calibration Window")
+    st.subheader("Calibration window")
     col1, col2 = st.columns(2)
     with col1:
         start_date = st.date_input(
@@ -2198,7 +2203,7 @@ def tab_scenario():
 
     proposed_input = None
     if has_new_trades:
-        st.subheader("Proposed Portfolio")
+        st.subheader("Proposed portfolio")
         st.caption(
             "Defaults to the Trade Entry-adjusted proposed portfolio. Edit position values (or "
             "add/remove rows) to define the proposed portfolio."
@@ -2284,50 +2289,41 @@ def tab_scenario():
 
 
 # Main app layout
-st.title("Equalizer - Equity Analysis")
+def _page(func, title: str, url_path: str, default: bool = False, needs_portfolios: bool = True):
+    def run():
+        if needs_portfolios:
+            func(_selected_portfolios())
+        else:
+            func()
+    run.__name__ = f"page_{url_path.replace('-', '_')}"
+    return st.Page(run, title=title, url_path=url_path, default=default)
 
-if not render_portfolio_selector():
+
+pages = {
+    "": [
+        _page(eqt.tab_recommendations, "Recommendations", "recommendations", default=True),
+        _page(eqt.tab_risk, "Risk & signals", "risk"),
+        _page(eqt.tab_vol_dashboard, "Vol dashboard", "vol"),
+        _page(eqt.tab_overlays, "Overlay book", "overlays"),
+        _page(eqt.tab_decision_log, "Decision log", "decisions", needs_portfolios=False),
+        _page(eqt.tab_parameters, "Parameters", "parameters", needs_portfolios=False),
+    ],
+    "Analytics": [
+        _page(tab_trade_entry, "Trade entry", "trade-entry", needs_portfolios=False),
+        _page(tab_pre_trade_check, "Pre-trade check", "pre-trade", needs_portfolios=False),
+        _page(tab_portfolio_analysis, "Portfolio analysis", "portfolio-analysis", needs_portfolios=False),
+        _page(tab_attribution, "Attribution", "attribution", needs_portfolios=False),
+        _page(tab_scenario, "Scenario analysis", "scenario", needs_portfolios=False),
+    ],
+}
+page = st.navigation(pages, position="top")
+
+has_selection, status_slot = render_header()
+if not has_selection:
+    render_status(status_slot)
     st.stop()
 
-selected_tab = st.radio(
-    "Select view",
-    [
-        "Recommendations",
-        "Risk & Signals",
-        "Vol Dashboard",
-        "Overlay Book",
-        "Decision Log",
-        "Trade Entry",
-        "Pre-Trade Check",
-        "Portfolio Analysis",
-        "Attribution",
-        "Scenario Analysis",
-        "Parameters",
-    ],
-    horizontal=True,
-    label_visibility="collapsed",
-    key="selected_workflow",
-)
-
-if selected_tab == "Recommendations":
-    eqt.tab_recommendations(_selected_portfolios())
-elif selected_tab == "Risk & Signals":
-    eqt.tab_risk(_selected_portfolios())
-elif selected_tab == "Vol Dashboard":
-    eqt.tab_vol_dashboard(_selected_portfolios())
-elif selected_tab == "Overlay Book":
-    eqt.tab_overlays(_selected_portfolios())
-elif selected_tab == "Decision Log":
-    eqt.tab_decision_log()
-elif selected_tab == "Parameters":
-    eqt.tab_parameters()
-elif selected_tab == "Trade Entry":
-    tab_trade_entry()
-elif selected_tab == "Pre-Trade Check":
-    tab_pre_trade_check()
-elif selected_tab == "Portfolio Analysis":
-    tab_portfolio_analysis()
-elif selected_tab == "Attribution":
-    tab_attribution()
-else:
-    tab_scenario()
+try:
+    page.run()
+finally:
+    render_status(status_slot)

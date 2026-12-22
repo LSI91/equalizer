@@ -103,14 +103,14 @@ PARAM_SPECS: tuple[ParamSpec, ...] = (
               help="Forward P/E vs its own history (cheaper = higher score)."),
     ParamSpec("signals.w_momentum", S_SIG, "Weight: momentum (12-1m)", "float", 1.0, 0.0, 5.0, 0.1),
     ParamSpec("signals.w_revisions", S_SIG, "Weight: EPS revisions", "float", 1.0, 0.0, 5.0, 0.1),
-    ParamSpec("signals.w_relative_strength", S_SIG, "Weight: relative strength vs benchmark", "float", 0.5, 0.0, 5.0, 0.1),
+    ParamSpec("signals.w_relative_strength", S_SIG, "Weight: recent return", "float", 0.5, 0.0, 5.0, 0.1),
     ParamSpec("signals.w_trend", S_SIG, "Weight: trend (price vs 200d MA)", "float", 0.5, 0.0, 5.0, 0.1),
     ParamSpec("signals.w_drawdown", S_SIG, "Weight: drawdown from 52w high", "float", 0.25, 0.0, 5.0, 0.05),
     ParamSpec("signals.valuation_years", S_SIG, "Valuation history (years)", "int", 3, 1, 10, 1),
     ParamSpec("signals.revisions_days", S_SIG, "Revisions window (days)", "int", 90, 20, 365, 5),
     ParamSpec("signals.rs_days", S_SIG, "Relative strength window (days)", "int", 63, 10, 260, 1),
     ParamSpec("signals.drawdown_alert_pct", S_SIG, "Drawdown review alert (%)", "float", 25.0, 5.0, 90.0, 1.0),
-    ParamSpec("signals.z_clip", S_SIG, "Clip z-scores at", "float", 3.0, 1.0, 10.0, 0.5),
+    ParamSpec("signals.z_clip", S_SIG, "Clip signal components at", "float", 3.0, 1.0, 10.0, 0.5),
 
     # --- Volatility & structures ---------------------------------------------------
     ParamSpec("vol.history_years", S_VOL, "Vol percentile history (years)", "int", 2, 1, 10, 1),
