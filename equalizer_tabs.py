@@ -28,7 +28,7 @@ from helpers import equalizer_context as ec
 from helpers import guardrails as gr
 from helpers import overlays as ov
 from helpers import params as P
-from helpers import risk as rk
+from helpers import risk as rk, runtime
 from helpers import stress as stress_mod
 from helpers import ui
 from helpers import vol as vol_mod
@@ -82,7 +82,7 @@ def _refresh_market(positions, *, refresh_peers=False):
     md = ec.load_market(positions, values, odf, session=dc.bloomberg_session(), refresh_peers=refresh_peers)
     st.session_state.eq_md = md
     st.session_state.eq_md_sig = ec.data_signature(positions, values, odf)
-    st.session_state.eq_md_loaded_at = datetime.now()
+    st.session_state.eq_md_loaded_at = runtime.now()
     st.session_state.eq_ctx_key = None
     st.session_state.eq_res_key = None
 
@@ -94,20 +94,31 @@ def market_panel(positions: pd.DataFrame, key: str):
     sig = ec.data_signature(positions, values, odf)
     md = st.session_state.eq_md
     refresh_peers = False
+    stored = runtime.is_stored()
     if key in ("rec", "risk"):
         c1, peer_control, c2 = st.columns([1, 1, 3])
         refresh_peers = peer_control.button("Refresh peer lists", key=f"eq_peers_{key}", width="stretch",
-                                            disabled=md is None, help="Reload Bloomberg peer membership now and "
+                                            disabled=md is None or stored,
+                                            help="Stored data mode: peer lists come from the dataset." if stored
+                                            else "Reload Bloomberg peer membership now and "
                                             "refresh market data. Existing lists are kept if Bloomberg fails.")
     else:
         c1, c2 = st.columns([1, 3])
     with c1:
-        clicked = st.button("Load market data" if md is None else "Refresh market data", key=f"eq_load_{key}",
+        if stored:
+            label = "Load stored market data" if md is None else "Reload stored market data"
+        else:
+            label = "Load market data" if md is None else "Refresh market data"
+        clicked = st.button(label, key=f"eq_load_{key}",
                             type="primary" if md is None else "secondary", width="stretch")
     with c2:
         if md is None:
-            st.info("Market data not loaded: click to fetch the Bloomberg snapshot (IVs, events, liquidity) "
-                    "and the stored price / IV histories.")
+            if stored:
+                st.info("Market data not loaded: click to read the stored dataset "
+                        f"(as of {runtime.dataset().as_of}; no live connection).")
+            else:
+                st.info("Market data not loaded: click to fetch the Bloomberg snapshot (IVs, events, liquidity) "
+                        "and the stored price / IV histories.")
         else:
             msg = f"Market data loaded at {st.session_state.eq_md_loaded_at:%H:%M:%S}."
             if st.session_state.eq_md_sig != sig:
@@ -116,7 +127,8 @@ def market_panel(positions: pd.DataFrame, key: str):
             else:
                 st.caption(msg)
     if clicked or refresh_peers:
-        with st.spinner("Loading Bloomberg data (a new universe can take about a minute)..."):
+        with st.spinner("Reading the stored dataset..." if stored else
+                        "Loading Bloomberg data (a new universe can take about a minute)..."):
             try:
                 _refresh_market(positions, refresh_peers=refresh_peers)
             except Exception as exc:  # noqa: BLE001 - surfaced to the user
@@ -146,7 +158,8 @@ def _result(ctx: dict):
     key = st.session_state.eq_ctx_key
     if st.session_state.eq_res_key != key or st.session_state.eq_res is None:
         with st.spinner("Running recommendation engine..."):
-            st.session_state.eq_res = ec.recommend(ctx, _values())
+            with runtime.heavy_run():
+                st.session_state.eq_res = ec.recommend(ctx, _values())
         st.session_state.eq_res_key = key
     return st.session_state.eq_res
 
@@ -173,19 +186,23 @@ def tab_daily_dashboard(portfolios: tuple, destinations: dict):
     from helpers import daily_dashboard_ui as view
 
     st.title("Daily Investment Dashboard")
+    stored = runtime.is_stored()
     st.caption("Market moves, stock signals, volatility and catalysts in one view. "
-               "Refresh for a Bloomberg capture; filters never fetch new data.")
+               + (f"Stored data as of {runtime.dataset().as_of}: refresh re-reads the dataset."
+                  if stored else "Refresh for a Bloomberg capture; filters never fetch new data."))
     values = _values()
-    day = pd.Timestamp.today().normalize()
+    day = runtime.today()
     positions = _positions(portfolios) if portfolios else pd.DataFrame()
     names = daily.universe(positions, values)
     if st.button("Refresh dashboard", type="primary", key="daily_refresh"):
-        with st.spinner("Refreshing Bloomberg market and stock data..."):
+        with st.spinner("Reading stored market and stock data..." if stored
+                        else "Refreshing Bloomberg market and stock data..."):
             try:
-                session = dc.bloomberg_session()
-                if session is None:
-                    raise RuntimeError("Bloomberg session unavailable. Check that the Terminal is logged in.")
-                daily.pulse_history(day, refresh=True, session=session)
+                if not stored:
+                    session = dc.bloomberg_session()
+                    if session is None:
+                        raise RuntimeError("Bloomberg session unavailable. Check that the Terminal is logged in.")
+                    daily.pulse_history(day, refresh=True, session=session)
                 view.cached_pulse.clear()
             except Exception as exc:
                 st.warning(f"Market refresh unavailable: {exc}")
@@ -758,7 +775,8 @@ def tab_vol_dashboard(portfolios: tuple):
 def tab_overlays(portfolios: tuple):
     st.header("Overlay book")
     st.caption("Listed options and reverse convertibles held against the equity sleeve, saved to "
-               "config/overlays.json. Options: Quantity = number of underlying shares (contracts x multiplier). "
+               + ("your session workspace" if runtime.is_stored() else "config/overlays.json")
+               + ". Options: Quantity = number of underlying shares (contracts x multiplier). "
                "Reverse convertible: Quantity = nominal in the underlying's quote currency.")
     df = _overlay_df()
     df["Expiry"] = pd.to_datetime(df["Expiry"], errors="coerce")
@@ -788,6 +806,20 @@ def tab_overlays(portfolios: tuple):
             st.session_state.eq_overlays = ov.load()
             st.session_state.pop("eq_overlay_editor", None)
             st.rerun()
+    with st.expander("Export / import the overlay book (JSON)"):
+        st.download_button("Download overlay book", file_name="overlays.json", mime="application/json",
+                           data=json.dumps(ov.to_records(edited), indent=2, ensure_ascii=False,
+                                           default=str).encode("utf-8"))
+        up = st.file_uploader("Overlay book file", type=["json"], key="eq_overlay_upload")
+        if up is not None and st.button("Load uploaded overlay book"):
+            try:
+                st.session_state.eq_overlays = ov.from_records(json.loads(up.getvalue()))
+            except ValueError as exc:
+                st.error(f"Invalid overlay book: {exc}")
+            else:
+                st.session_state.pop("eq_overlay_editor", None)
+                st.toast("Overlay book loaded. Click *Save overlay book* to keep it.")
+                st.rerun()
 
     if _overlay_df().empty:
         st.info("The overlay book is empty.")
@@ -951,7 +983,8 @@ def tab_parameters():
     st.header("Parameters")
     values = dict(st.session_state.eq_params)
     saved = P.load()
-    st.caption(f"Changes apply immediately to this session. Save to persist them in {P.PARAMS_PATH}.")
+    where = "your session workspace" if runtime.is_stored() else P.PARAMS_PATH
+    st.caption(f"Changes apply immediately to this session. Save to persist them in {where}.")
 
     b = st.columns(4)
     save_clicked = b[0].button("Save", type="primary", width="stretch")

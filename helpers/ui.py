@@ -12,6 +12,8 @@ import plotly.io as pio
 import streamlit as st
 import streamlit.elements.plotly_chart  # noqa: F401 - registers Streamlit's template before we override the default
 
+from . import runtime
+
 # Mirrors .streamlit/config.toml so Plotly traces and pandas stylers match the theme.
 BLUE = "#60A5FA"
 AMBER = "#F59E0B"
@@ -85,8 +87,7 @@ def pnl_style(value) -> str:
 
 
 @st.cache_data(ttl=30, show_spinner=False)
-def bloomberg_reachable(host: str = BLOOMBERG_HOST, port: int = BLOOMBERG_PORT) -> bool:
-    """Cheap check that the local Bloomberg Desktop API is listening (no session is opened)."""
+def _port_open(host: str, port: int) -> bool:
     try:
         with socket.create_connection((host, port), timeout=0.3):
             return True
@@ -94,8 +95,24 @@ def bloomberg_reachable(host: str = BLOOMBERG_HOST, port: int = BLOOMBERG_PORT) 
         return False
 
 
+def bloomberg_reachable(host: str = BLOOMBERG_HOST, port: int = BLOOMBERG_PORT) -> bool:
+    """Cheap check that the local Bloomberg Desktop API is listening (no session is opened).
+
+    Always False in stored mode, without touching the network."""
+    if runtime.is_stored():
+        return False
+    return _port_open(host, port)
+
+
 def status_badges(loaded_at, bloomberg_ok: bool) -> str:
-    """Inline markdown badges for the header: Bloomberg reachability and market-data time."""
-    bbg = ":green-badge[Bloomberg connected]" if bloomberg_ok else ":red-badge[Bloomberg offline]"
+    """Inline markdown badges for the header: data source and market-data time."""
+    if runtime.is_stored():
+        try:
+            ds = runtime.dataset()
+            bbg = f":violet-badge[Stored data as of {ds.as_of}] :gray-badge[{ds.label}]"
+        except Exception:
+            bbg = ":red-badge[Stored dataset unavailable]"
+    else:
+        bbg = ":green-badge[Bloomberg connected]" if bloomberg_ok else ":red-badge[Bloomberg offline]"
     data = ":gray-badge[Market data not loaded]" if loaded_at is None else f":blue-badge[Market data {loaded_at:%H:%M}]"
     return f"{bbg} {data}"

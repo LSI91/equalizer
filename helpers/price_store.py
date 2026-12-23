@@ -22,6 +22,7 @@ import numpy as np
 import pandas as pd
 
 from . import PortfolioHelpers as ph
+from . import runtime
 
 _BASE_DIR = os.path.dirname(os.path.dirname(__file__))
 DB_PATH = os.path.join(_BASE_DIR, "db", "portviz.db")
@@ -37,7 +38,14 @@ def _ensure_dir_for(path: str) -> None:
 
 
 def connect(db_path: str | None = None) -> sqlite3.Connection:
-    """Open a connection to the store, creating the schema if needed."""
+    """Open a connection to the store, creating the schema if needed.
+
+    In stored mode the default store is the dataset's ``market.db``, opened
+    read-only and shared by every session (an explicit ``db_path`` is honoured).
+    """
+    if db_path is None and runtime.is_stored():
+        path = runtime.market_db_path(DB_PATH)
+        return sqlite3.connect(f"file:{os.path.abspath(path)}?mode=ro", uri=True, check_same_thread=False)
     path = db_path or DB_PATH
     _ensure_dir_for(path)
     conn = sqlite3.connect(path)
@@ -74,6 +82,34 @@ def _init_schema(conn: sqlite3.Connection) -> None:
             PRIMARY KEY (identifier, field)
         )
         """
+    )
+    # Latest Bloomberg reference value per (identifier, field), recorded in live mode so
+    # stored mode can serve snapshots (values are JSON: number, string or null).
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS reference_snapshot (
+            identifier TEXT NOT NULL COLLATE NOCASE,
+            field      TEXT NOT NULL,
+            value      TEXT,
+            as_of      TEXT NOT NULL,
+            fetched_at TEXT NOT NULL,
+            PRIMARY KEY (identifier, field)
+        )
+        """
+    )
+    # Resolved ISIN -> Bloomberg ticker mapping.
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS identifier_map (
+            identifier TEXT PRIMARY KEY COLLATE NOCASE,
+            ticker     TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        )
+        """
+    )
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS bloomberg_peer_lists ("
+        "ticker TEXT PRIMARY KEY, peers_json TEXT NOT NULL, fetched_at TEXT NOT NULL)"
     )
     conn.commit()
 
@@ -240,11 +276,17 @@ def get_history_panel(
     if not identifiers:
         return pd.DataFrame()
 
-    if fetch_fn is None:
-        fetch_fn = ph.fetch_data_from_yahoo
-
     start_ts = pd.to_datetime(start)
     end_ts = pd.to_datetime(end)
+
+    if runtime.is_stored():
+        # Stored datasets are read-only snapshots: never fetch, never write.
+        panel = read_history(identifiers, field, start_ts, end_ts, db_path=db_path)
+        cols = [c for c in identifiers if c in panel.columns]
+        return panel[cols] if cols else panel
+
+    if fetch_fn is None:
+        fetch_fn = ph.fetch_data_from_yahoo
 
     coverage = read_coverage(identifiers, field, db_path=db_path)
     cache_start = min([start_ts, *coverage.values()]) if restatement_aware else start_ts

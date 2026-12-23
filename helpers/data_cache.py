@@ -14,6 +14,7 @@ import streamlit as st
 
 from . import PortfolioHelpers as ph
 from . import price_store
+from . import runtime
 from . import scenario
 
 # --- Cache TTLs (seconds) -------------------------------------------------
@@ -29,12 +30,7 @@ TTL_SCENARIO = 60 * 60         # scenario regression (betas)
 
 # --- Shared Bloomberg session (cached resource) ---------------------------
 @st.cache_resource(show_spinner=False)
-def bloomberg_session():
-    """Return a single, long-lived Bloomberg session reused across reruns.
-
-    Returns ``None`` when Bloomberg is unavailable so callers can fall back to
-    the per-call session logic inside the helpers.
-    """
+def _bloomberg_session():
     blp = getattr(ph, "blpapi", None)
     if blp is None:
         return None
@@ -50,8 +46,19 @@ def bloomberg_session():
         return None
 
 
+def bloomberg_session():
+    """Return a single, long-lived Bloomberg session reused across reruns.
+
+    Returns ``None`` when Bloomberg is unavailable (always in stored mode) so
+    callers can fall back to the per-call session logic inside the helpers.
+    """
+    if runtime.is_stored():
+        return None
+    return _bloomberg_session()
+
+
 def bloomberg_available() -> bool:
-    return getattr(ph, "blpapi", None) is not None
+    return not runtime.is_stored() and getattr(ph, "blpapi", None) is not None
 
 
 def _history_fetcher():
@@ -93,7 +100,8 @@ def load_portfolio_analysis(tickers: tuple, fields: tuple | None = None) -> pd.D
 
 
 @st.cache_data(ttl=TTL_POSITIONS, show_spinner=False)
-def _load_positions_cached(lookthrough_enabled: bool, portfolios: tuple | None, files_signature: tuple) -> pd.DataFrame:
+def _load_positions_cached(lookthrough_enabled: bool, portfolios: tuple | None, files_signature: tuple,
+                           portfolios_dir: str = "") -> pd.DataFrame:
     return ph.concatenate_portfolio_csvs(
         lookthrough_enabled=lookthrough_enabled,
         portfolios=list(portfolios) if portfolios is not None else None,
@@ -103,19 +111,27 @@ def _load_positions_cached(lookthrough_enabled: bool, portfolios: tuple | None, 
 def load_positions(lookthrough_enabled: bool = False, portfolios: tuple | None = None) -> pd.DataFrame:
     """Equity positions of the selected portfolio files (None = all), summed by ticker.
 
-    The cache key includes each file's mtime/size so replaced uploads are re-read.
+    The cache key includes the portfolio folder (per-session workspace in stored
+    mode) and each file's mtime/size so replaced uploads are re-read.
     """
     portfolios = tuple(sorted(portfolios)) if portfolios is not None else None
     signature = ph.portfolio_files_signature(portfolios)
-    return _load_positions_cached(bool(lookthrough_enabled), portfolios, signature)
+    return _load_positions_cached(bool(lookthrough_enabled), portfolios, signature, ph.default_portfolios_dir())
 
 
 @st.cache_data(ttl=TTL_POSITIONS, show_spinner=False)
-def load_combined_tickers(lookthrough_enabled: bool = False, portfolios: tuple | None = None) -> list:
+def _load_combined_tickers_cached(lookthrough_enabled: bool, portfolios: tuple | None, files_signature: tuple,
+                                  portfolios_dir: str) -> list:
     return ph.get_combined_portfolio_tickers(
         lookthrough_enabled,
         portfolios=list(portfolios) if portfolios is not None else None,
     )
+
+
+def load_combined_tickers(lookthrough_enabled: bool = False, portfolios: tuple | None = None) -> list:
+    signature = ph.portfolio_files_signature(portfolios)
+    return _load_combined_tickers_cached(bool(lookthrough_enabled), portfolios, signature,
+                                         ph.default_portfolios_dir())
 
 
 # --- Analytics (pure compute, weight-independent price math) ---------------

@@ -14,6 +14,8 @@ import re
 from dataclasses import asdict, dataclass, field, fields, is_dataclass
 from typing import Any
 
+from .. import runtime
+
 SIZING_BASES = ("portfolio_nav", "gross_equity_exposure", "beta_adjusted_equity_exposure")
 ENTRY_STRUCTURES = ("long_put", "put_spread")
 NOTIONAL_OFFSET_METHODS = ("premium_adjusted", "none")
@@ -525,7 +527,7 @@ _NAME_RE = re.compile(r"^[A-Za-z0-9 _\-.]{1,64}$")
 def _config_path(name: str, directory: str | None) -> str:
     if not _NAME_RE.match(name or "") or name.strip(" .") != name.strip():
         raise ValueError("Configuration names may contain letters, digits, space, '_', '-', '.' (max 64)")
-    return os.path.join(directory or CONFIG_DIR, f"{name.strip()}.json")
+    return os.path.join(directory or runtime.user_path("overlay_configs", CONFIG_DIR), f"{name.strip()}.json")
 
 
 def save_named_config(cfg: StrategyConfig, name: str, directory: str | None = None) -> str:
@@ -543,7 +545,7 @@ def load_named_config(name: str, directory: str | None = None) -> StrategyConfig
 
 
 def list_named_configs(directory: str | None = None) -> list[str]:
-    d = directory or CONFIG_DIR
+    d = directory or runtime.user_path("overlay_configs", CONFIG_DIR)
     if not os.path.isdir(d):
         return []
     return sorted(f[:-5] for f in os.listdir(d) if f.endswith(".json"))

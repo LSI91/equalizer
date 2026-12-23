@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 
 from . import market_data as md_mod
-from . import params as P
+from . import params as P, runtime
 
 SIGNALS = (
     ("valuation", "signals.w_valuation", "Fwd P/E z (own hist)"),
@@ -55,7 +55,7 @@ def estimate_revision(current: float, prior: float) -> float:
 
 
 def raw_metrics(md: md_mod.MarketData, tickers, values: dict, today=None) -> pd.DataFrame:
-    today = pd.Timestamp(today or pd.Timestamp.today())
+    today = pd.Timestamp(today or runtime.today(normalize=False))
     px = md.px()
     pe_h = md.history.get("BEST_PE_RATIO", pd.DataFrame())
     eps_h = md.history.get("BEST_EPS", pd.DataFrame())

@@ -4,7 +4,7 @@ import pandas as pd
 import streamlit as st
 
 from . import daily_dashboard as daily
-from . import params
+from . import params, runtime
 
 PERCENT = st.column_config.NumberColumn(format="percent")
 POINTS = st.column_config.NumberColumn(format="%+.2f")
@@ -125,7 +125,7 @@ def render(history, frame, capture_time, dates, result, values, destinations, *,
     if query:
         match = visible.index.to_series().str.contains(query, case=False, regex=False)
         visible = visible.loc[match | visible["Description"].fillna("").str.contains(query, case=False, regex=False)]
-    shown = daily.attach_implementations(daily.screen(visible, horizon, pd.Timestamp.today(), values), result)
+    shown = daily.attach_implementations(daily.screen(visible, horizon, runtime.today(normalize=False), values), result)
     _drilldown(shown, destinations, can_recommend)
 
     top, pulse, radar, volatility, catalysts = st.tabs(

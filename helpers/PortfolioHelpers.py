@@ -24,6 +24,7 @@ try:
 except Exception:
     blpapi = None
 
+from . import runtime
 
 
 def load_driver():
@@ -377,6 +378,8 @@ def fetch_data_from_yahoo(tickers, start_date="2023-01-01", end_date="2024-01-01
         tickers = [tickers]
     if not isinstance(tickers, (list, tuple)):
         raise TypeError("tickers must be a string or a list/tuple of strings")
+    if runtime.is_stored():
+        raise runtime.OfflineDataError("Stored data mode: history comes from the dataset only; no external fetch.")
 
     # Try Bloomberg path if available
     if blpapi is not None:
@@ -1173,7 +1176,13 @@ _PERCENT_QUOTED_KEYS = {_normalize_label(c) for c in PERCENT_QUOTED_CATEGORIES}
 
 
 def default_portfolios_dir() -> str:
-    return os.path.join(os.path.dirname(os.path.dirname(__file__)), "uploads", "portfolios")
+    live = os.path.join(os.path.dirname(os.path.dirname(__file__)), "uploads", "portfolios")
+    return runtime.user_path("portfolios", live)
+
+
+def default_etf_dir() -> str:
+    live = os.path.join(os.path.dirname(os.path.dirname(__file__)), "uploads", "etf")
+    return runtime.user_path("etf", live)
 
 
 def list_portfolio_files(path=None) -> list:
@@ -1335,10 +1344,10 @@ def concatenate_portfolio_csvs(path=None, sep=";", encoding="utf-8-sig", lookthr
     - Saves etf_tickers.csv using canonical tickers, not '/isin/...' labels.
     """
 
-    HOLDINGS_XLSM_REL = os.path.join("uploads", "etf", "etf_full_holdings.xlsm")
+    HOLDINGS_XLSM_NAME = "etf_full_holdings.xlsm"
     HOLDINGS_SHEET = "ALL_HOLDINGS"
 
-    base_dir = os.path.dirname(os.path.dirname(__file__))
+    etf_dir = default_etf_dir()
 
     if path is None:
         path = default_portfolios_dir()
@@ -1463,6 +1472,8 @@ def concatenate_portfolio_csvs(path=None, sep=";", encoding="utf-8-sig", lookthr
         sec_list = df_final["Ticker"].astype(str).str.strip().tolist()
 
         df_etf = get_fund_type(sec_list)
+        # An unavailable lookup (no Bloomberg, nothing stored) must not erase the saved ETF list.
+        lookup_ok = "FUND_TYP" in df_etf.columns and df_etf["FUND_TYP"].notna().any()
         df_etf = df_etf[df_etf["FUND_TYP"] == "ETF"].copy()
 
         if not df_etf.empty:
@@ -1472,13 +1483,13 @@ def concatenate_portfolio_csvs(path=None, sep=";", encoding="utf-8-sig", lookthr
             df_etf = df_etf[~df_etf["Ticker"].str.match(r"(?i)^/?isin/")].copy()
             df_etf = df_etf.drop_duplicates(subset=["Ticker"], keep="first")
 
-        path_etf = os.path.join(base_dir, "uploads", "etf")
-        os.makedirs(path_etf, exist_ok=True)
-
-        etf_fp = os.path.join(path_etf, "etf_tickers.csv")
-        df_etf.to_csv(etf_fp, index=False, sep=";")
-
-        print(f"Saved ETF tickers to: {etf_fp}")
+        if lookup_ok:
+            os.makedirs(etf_dir, exist_ok=True)
+            etf_fp = os.path.join(etf_dir, "etf_tickers.csv")
+            df_etf.to_csv(etf_fp, index=False, sep=";")
+            print(f"Saved ETF tickers to: {etf_fp}")
+        else:
+            print("Fund types unavailable; keeping the existing etf_tickers.csv.")
         print(df_etf)
 
     except Exception as e:
@@ -1487,7 +1498,7 @@ def concatenate_portfolio_csvs(path=None, sep=";", encoding="utf-8-sig", lookthr
 
     # Lookthrough expansion.
     if lookthrough_enabled:
-        holdings_fp = os.path.join(base_dir, HOLDINGS_XLSM_REL)
+        holdings_fp = os.path.join(etf_dir, HOLDINGS_XLSM_NAME)
 
         try:
             h = pd.read_excel(holdings_fp, sheet_name=HOLDINGS_SHEET, engine="openpyxl")
@@ -1669,3 +1680,14 @@ def remove_fixed_advance_rows(df: pd.DataFrame) -> pd.DataFrame:
     if mask_fixed_advance.any():
         return df.loc[~mask_fixed_advance].reset_index(drop=True)
     return df
+
+def _install_data_seam():
+    """Route the Bloomberg reference helpers through ``refdata`` (live: record, stored: serve)."""
+    from . import refdata
+
+    module = globals()
+    for name in refdata.ROUTED:
+        module[name] = refdata.route(name, module[name])
+
+
+_install_data_seam()

@@ -37,6 +37,7 @@ from typing import Callable, Iterable
 import numpy as np
 import pandas as pd
 
+from .. import runtime
 from . import bloomberg as bbg
 
 _BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -119,9 +120,16 @@ def series_catalog(base_currency: str = "CHF", underlying: str = "SPX Index", si
 
 # ----------------------------------------------------------------------
 class MarketDataCache:
-    def __init__(self, db_path: str = DEFAULT_DB_PATH):
-        self.db_path = db_path
-        os.makedirs(os.path.dirname(db_path) or ".", exist_ok=True)
+    def __init__(self, db_path: str | None = None):
+        # Resolved at call time: in stored mode the default is the dataset's read-only overlay DB.
+        self.db_path = db_path or runtime.overlay_db_path(DEFAULT_DB_PATH)
+        # A file that does not exist yet cannot be the dataset copy; skipping the lookup also keeps the
+        # demo builder (which creates this cache while the dataset is still missing) from re-entering itself.
+        self.read_only = runtime.is_stored() and os.path.isfile(self.db_path) and \
+            self.db_path == runtime.dataset().path("overlay_db", required=False)
+        if self.read_only:
+            return
+        os.makedirs(os.path.dirname(self.db_path) or ".", exist_ok=True)
         with self._conn() as c:
             c.executescript(
                 """
@@ -142,7 +150,10 @@ class MarketDataCache:
     @contextlib.contextmanager
     def _conn(self):
         """Connection that commits on success, rolls back on error and is always closed."""
-        c = sqlite3.connect(self.db_path)
+        if self.read_only:
+            c = sqlite3.connect(f"file:{os.path.abspath(self.db_path)}?mode=ro", uri=True)
+        else:
+            c = sqlite3.connect(self.db_path)
         try:
             with c:
                 yield c
@@ -264,6 +275,12 @@ class MarketDataCache:
 
 
 def last_completed_session(today: dt.date | None = None) -> dt.date:
+    if today is None and runtime.is_stored():
+        # The dataset as-of date is itself a completed session.
+        d = runtime.as_of().date()
+        while d.weekday() >= 5:
+            d -= dt.timedelta(days=1)
+        return d
     d = (today or dt.date.today()) - dt.timedelta(days=1)
     while d.weekday() >= 5:
         d -= dt.timedelta(days=1)

@@ -61,3 +61,55 @@ update the last five business days. A change to overlapping historical closes tr
   Parameters marked as needing a market-data refresh change the Bloomberg universe or history window.
 
 Tests: `equalizerenv\Scripts\python.exe -m pytest -q tests` (Bloomberg is not needed).
+
+## Stored-data mode (offline review / Streamlit Community Cloud)
+
+Set `EQUALIZER_DATA_MODE=stored` to run without Bloomberg, Yahoo or any other network source. The app reads a
+**dataset** folder read-only, pins "today" to the dataset's as-of date, and labels refresh buttons accordingly
+(header badge: *Stored data as of …*). Data the dataset lacks is reported as missing; nothing is fetched.
+Stored mode is the default on Community Cloud (detected from `/mount/src`). Live mode is unchanged.
+
+**Dataset** = `manifest.json` + `market.db` (same schema as `db/portviz.db`) + optional
+`overlay_market_data.db` + optional `seed/` folder. The manifest records the dataset id, version, as-of date,
+provenance (`source`, `license`, `redistribution`), file SHA-256 checksums and coverage. It is validated
+on load (schema, checksums, and no rows dated after as-of in any dated table: price history, reference
+snapshots, dashboard captures and overlay observations). Datasets are never committed (`/datasets/` is
+gitignored) and can be swapped without code changes.
+
+- Synthetic demo (CC0, fictional `Z…` tickers, not real prices): `python tools/build_demo_dataset.py
+  [--as-of YYYY-MM-DD]`. Built automatically into `datasets/demo` on first start if missing
+  (`EQUALIZER_DEMO_AUTOBUILD=0` disables it; `EQUALIZER_DEMO_AS_OF` pins its date).
+- Export of the live cache (Bloomberg machine): `python tools/export_dataset.py --out datasets/desk
+  [--as-of YYYY-MM-DD]` (default today; rows dated later are cut from every dated table). Using the app
+  live with `EQUALIZER_RECORD_SNAPSHOTS` on (the default) records the
+  reference fields and ISIN map that stored mode needs. Exports are marked `bloomberg` / `internal-only` and
+  are **refused on a cloud deployment** until redistribution is approved (`--redistribution approved`).
+  Portfolios and parameters are seeded only on request (`--seed-portfolios`, `--seed-config`, `--seed-etf`);
+  anonymise them first.
+- Check a dataset: `python -m helpers.dataset validate <dir> [--cloud]`; `describe <dir>` prints the manifest.
+
+**User data** (portfolios, parameters, overlay book, decision log, named overlay configs, dashboard captures)
+lives in a per-session workspace seeded from `seed/`, so concurrent users are isolated. The
+**Data & workspace** page uploads portfolios and exports/imports a configuration bundle (parameters, overlay
+book, named put-spread configs). Workspaces are temporary and removed after 24 h of inactivity.
+
+| Variable | Purpose |
+| --- | --- |
+| `EQUALIZER_DATA_MODE` | `live` or `stored` |
+| `EQUALIZER_DATASET_DIR` | dataset folder (default `datasets/demo`) |
+| `EQUALIZER_DATASET_URL` / `EQUALIZER_DATASET_SHA256` | download a zipped dataset at start-up (checksum required) |
+| `EQUALIZER_WORKSPACE_ROOT` | parent folder of session workspaces (default: temp dir) |
+| `EQUALIZER_CLOUD` | force cloud rules and limits |
+| `EQUALIZER_MAX_GRID`, `EQUALIZER_MAX_CONCURRENT_RUNS`, `EQUALIZER_MAX_BACKTEST_YEARS` | caps for expensive runs (cloud: 8, 1, 12) |
+
+Cost in cloud mode (`python tools/profile_memory.py`, synthetic demo; reports process RSS and peak RSS, add
+`--heap` for Python heap via tracemalloc): peak process RSS 351 MB on Linux / Python 3.12 (including the demo
+auto-build, an overlay backtest and a 4-run grid) and 297 MB on Windows / Python 3.14. The Streamlit server
+peaked at 384 MB RSS in a Linux container after all pages were opened and 3 sessions ran concurrently, well within
+the ~1 GB Community Cloud allowance. A 5-year put-spread backtest takes about 30 s on one desktop core, so the
+research grid is capped and runs are serialised across sessions.
+
+Community Cloud deployment: repo `LSI91/equalizer`, main file `streamlit_app.py`, Python 3.12 (the Cloud
+default; the full test suite passes there without `blpapi` and without network). `blpapi` is installed on
+Windows only. Root-level Streamlit secrets become environment variables. Use a private app with invited viewers
+while data licensing is open.
