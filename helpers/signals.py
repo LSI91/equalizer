@@ -39,13 +39,19 @@ def _value_on_or_before(series: pd.Series, date: pd.Timestamp) -> float:
     return float(s.iloc[-1]) if not s.empty else float("nan")
 
 
-def _ret_over(series: pd.Series, n_back: int, n_skip: int = 0) -> float:
+def trailing_return(series: pd.Series, n_back: int, n_skip: int = 0) -> float:
     s = series.dropna()
     if len(s) <= n_back:
         return float("nan")
     end = s.iloc[-1 - n_skip]
     start = s.iloc[-1 - n_back]
     return float(end / start - 1.0) if start else float("nan")
+
+
+def estimate_revision(current: float, prior: float) -> float:
+    if np.isfinite(current) and np.isfinite(prior) and abs(prior) > 1e-9:
+        return (current - prior) / abs(prior)
+    return float("nan")
 
 
 def raw_metrics(md: md_mod.MarketData, tickers, values: dict, today=None) -> pd.DataFrame:
@@ -57,7 +63,7 @@ def raw_metrics(md: md_mod.MarketData, tickers, values: dict, today=None) -> pd.
     rs_days = int(P.get(values, "signals.rs_days"))
     val_start = today - pd.DateOffset(years=int(P.get(values, "signals.valuation_years")))
     rev_date = today - pd.Timedelta(days=int(P.get(values, "signals.revisions_days")))
-    bench_ret = _ret_over(px[bench], rs_days) if bench in px.columns else float("nan")
+    bench_ret = trailing_return(px[bench], rs_days) if bench in px.columns else float("nan")
 
     rows = {}
     for t in tickers:
@@ -72,20 +78,19 @@ def raw_metrics(md: md_mod.MarketData, tickers, values: dict, today=None) -> pd.
 
         series = px[t] if t in px.columns else pd.Series(dtype=float)
         s = series.dropna()
-        mom = _ret_over(s, 252, 21)
+        mom = trailing_return(s, 252, 21)
         ma200 = float(s.iloc[-200:].mean()) if len(s) >= 200 else float("nan")
         trend = float(s.iloc[-1] / ma200 - 1.0) if np.isfinite(ma200) and ma200 else float("nan")
         high = float(s.iloc[-252:].max()) if len(s) else float("nan")
         dd = float(s.iloc[-1] / high - 1.0) if len(s) and high else float("nan")
-        rs_return = _ret_over(s, rs_days)
+        rs_return = trailing_return(s, rs_days)
         rs = rs_return - bench_ret
 
         rev = float("nan")
         if t in eps_h.columns:
             eps_now = _value_on_or_before(eps_h[t], today)
             eps_then = _value_on_or_before(eps_h[t], rev_date)
-            if np.isfinite(eps_now) and np.isfinite(eps_then) and abs(eps_then) > 1e-9:
-                rev = (eps_now - eps_then) / abs(eps_then)
+            rev = estimate_revision(eps_now, eps_then)
 
         rows[t] = {
             "Fwd P/E": fwd_pe,

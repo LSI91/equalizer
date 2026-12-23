@@ -12,7 +12,7 @@ Run: `launcher.bat` (uses the `equalizerenv` virtualenv; Bloomberg terminal must
 ## Workflows
 
 Pages are in the top navigation bar; Trade entry, Pre-trade check, Portfolio analysis, Attribution and
-Scenario analysis are grouped under **Analytics**. Each page has its own URL (Recommendations is the home page).
+Scenario analysis are grouped under **Analytics**. The **Daily Investment Dashboard** is the home page.
 The header shows whether Bloomberg is reachable and when market data was last loaded.
 Theme, fonts and logo live in `.streamlit/config.toml` and `static/` (Inter font, SIL Open Font License).
 
@@ -23,6 +23,14 @@ This is set per Bloomberg history request; Terminal preferences, live spot and F
 Adjusted history has separate cache entries. The first load backfills them; subsequent refreshes normally
 update the last five business days. A change to overlapping historical closes triggers a rebuild for that ticker.
 
+- **Daily Dashboard**: click **Refresh dashboard** for a Bloomberg capture of major markets, US sector
+  ETFs, selected holdings and the configured watchlist. The market pulse works without a portfolio. Filter
+  stocks by source, sector or ticker and switch between daily and weekly changes. Opportunity radar, options
+  and catalysts reuse the existing scores, vol regimes and earnings data; EPS changes use cached consensus
+  history. Top ideas distinguish the engine's on-sheet trades from research flags, with ticker drill-downs to
+  Risk & signals, Vol dashboard and Recommendations. The local price database keeps one signal capture per
+  day and comparable universe/settings. Missing captures remain blank; older captures are labeled and do not
+  show current trade instructions. A refresh is on demand, not scheduled.
 - **Recommendations**: share-first trade sheet from caps, risk limits, signals and bands.
   - Before/after vol, beta and effective N.
   - Implementation alternatives (covered calls, collars, put spreads, cash-secured puts, risk reversals, long-call

@@ -72,11 +72,12 @@ def _selected_portfolios() -> tuple:
     return tuple(st.session_state.get("selected_portfolios") or ())
 
 
-def render_portfolio_selector() -> bool:
+def render_portfolio_selector(allow_empty: bool = False) -> bool:
     """Select one or several uploaded portfolios; returns False when none is selected."""
     available = ph.list_portfolio_files()
     if not available:
-        st.error("No portfolio files (.xlsx/.csv) found in uploads/portfolios.")
+        if not allow_empty:
+            st.error("No portfolio files (.xlsx/.csv) found in uploads/portfolios.")
         return False
 
     current = [p for p in st.session_state.get("selected_portfolios", available) if p in available]
@@ -98,16 +99,16 @@ def render_portfolio_selector() -> bool:
     return bool(selected)
 
 
-def render_header():
+def render_header(allow_empty: bool = False):
     """Portfolio selector plus a status slot filled after the page runs, so it reflects a load done this run.
 
     Returns (has_selection, status_slot).
     """
     selector, status = st.columns([3, 2], vertical_alignment="center")
     with selector:
-        ok = render_portfolio_selector()
+        ok = render_portfolio_selector(allow_empty)
     slot = status.empty()
-    if not ok and ph.list_portfolio_files():
+    if not ok and not allow_empty and ph.list_portfolio_files():
         st.info("Select at least one portfolio to start.")
     return ok, slot
 
@@ -2305,11 +2306,16 @@ def _page(func, title: str, url_path: str, default: bool = False, needs_portfoli
     return st.Page(run, title=title, url_path=url_path, default=default)
 
 
+dashboard_destinations = {
+    "rec": _page(eqt.tab_recommendations, "Recommendations", "recommendations"),
+    "risk": _page(eqt.tab_risk, "Risk & signals", "risk"),
+    "vol": _page(eqt.tab_vol_dashboard, "Vol dashboard", "vol"),
+}
 pages = {
     "": [
-        _page(eqt.tab_recommendations, "Recommendations", "recommendations", default=True),
-        _page(eqt.tab_risk, "Risk & signals", "risk"),
-        _page(eqt.tab_vol_dashboard, "Vol dashboard", "vol"),
+        _page(lambda p: eqt.tab_daily_dashboard(p, dashboard_destinations),
+              "Daily Dashboard", "daily-dashboard", default=True),
+        *dashboard_destinations.values(),
         _page(eqt.tab_overlays, "Overlay book", "overlays"),
         _page(eqt.tab_decision_log, "Decision log", "decisions", needs_portfolios=False),
         _page(eqt.tab_parameters, "Parameters", "parameters", needs_portfolios=False),
@@ -2325,8 +2331,10 @@ pages = {
 }
 page = st.navigation(pages, position="top")
 
-has_selection, status_slot = render_header()
-if not has_selection:
+allow_empty = (page.url_path in ("", "parameters")
+               or (page.url_path in ("risk", "vol") and bool(st.session_state.eq_params.get("portfolio.watchlist"))))
+has_selection, status_slot = render_header(allow_empty)
+if not has_selection and not allow_empty:
     render_status(status_slot)
     st.stop()
 

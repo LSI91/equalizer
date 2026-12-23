@@ -77,6 +77,16 @@ def _show_error(prefix: str, exc: Exception):
         st.text(traceback.format_exc())
 
 
+def _refresh_market(positions, *, refresh_peers=False):
+    values, odf = _values(), _overlay_df()
+    md = ec.load_market(positions, values, odf, session=dc.bloomberg_session(), refresh_peers=refresh_peers)
+    st.session_state.eq_md = md
+    st.session_state.eq_md_sig = ec.data_signature(positions, values, odf)
+    st.session_state.eq_md_loaded_at = datetime.now()
+    st.session_state.eq_ctx_key = None
+    st.session_state.eq_res_key = None
+
+
 def market_panel(positions: pd.DataFrame, key: str):
     """Load / refresh button and status line; returns the MarketData or None."""
     values = _values()
@@ -108,15 +118,10 @@ def market_panel(positions: pd.DataFrame, key: str):
     if clicked or refresh_peers:
         with st.spinner("Loading Bloomberg data (a new universe can take about a minute)..."):
             try:
-                md = ec.load_market(positions, values, odf, session=dc.bloomberg_session(), refresh_peers=refresh_peers)
+                _refresh_market(positions, refresh_peers=refresh_peers)
             except Exception as exc:  # noqa: BLE001 - surfaced to the user
                 _show_error("Market data load failed", exc)
                 return st.session_state.eq_md
-        st.session_state.eq_md = md
-        st.session_state.eq_md_sig = sig
-        st.session_state.eq_md_loaded_at = datetime.now()
-        st.session_state.eq_ctx_key = None
-        st.session_state.eq_res_key = None
         # The controls above were drawn before the load; redraw so they show the loaded state.
         st.rerun()
     return st.session_state.eq_md
@@ -149,7 +154,7 @@ def _result(ctx: dict):
 def _prepare(portfolios: tuple, key: str, need_result: bool = False):
     """(positions, ctx, result) for the current selection; ctx/result None until data is loaded."""
     positions = _positions(portfolios)
-    if positions.empty:
+    if positions.empty and (key == "rec" or not P.get(_values(), "portfolio.watchlist")):
         st.warning("No equity positions in the selected portfolios.")
         return positions, None, None
     if market_panel(positions, key) is None:
@@ -161,6 +166,73 @@ def _prepare(portfolios: tuple, key: str, need_result: bool = False):
         _show_error("Analysis failed", exc)
         return positions, None, None
     return positions, ctx, res
+
+
+def tab_daily_dashboard(portfolios: tuple, destinations: dict):
+    from helpers import daily_dashboard as daily
+    from helpers import daily_dashboard_ui as view
+
+    st.title("Daily Investment Dashboard")
+    st.caption("Market moves, stock signals, volatility and catalysts in one view. "
+               "Refresh for a Bloomberg capture; filters never fetch new data.")
+    values = _values()
+    day = pd.Timestamp.today().normalize()
+    positions = _positions(portfolios) if portfolios else pd.DataFrame()
+    names = daily.universe(positions, values)
+    if st.button("Refresh dashboard", type="primary", key="daily_refresh"):
+        with st.spinner("Refreshing Bloomberg market and stock data..."):
+            try:
+                session = dc.bloomberg_session()
+                if session is None:
+                    raise RuntimeError("Bloomberg session unavailable. Check that the Terminal is logged in.")
+                daily.pulse_history(day, refresh=True, session=session)
+                view.cached_pulse.clear()
+            except Exception as exc:
+                st.warning(f"Market refresh unavailable: {exc}")
+            else:
+                if names:
+                    try:
+                        _refresh_market(positions)
+                    except Exception as exc:
+                        st.warning(f"Stock refresh unavailable: {exc}")
+    history = view.cached_pulse(day)
+    frame, result, captured, dates = pd.DataFrame(), None, None, {}
+    if names:
+        scope = daily.scope_key(names, values)
+        loaded_at = st.session_state.eq_md_loaded_at
+        current = (loaded_at is not None and pd.Timestamp(loaded_at).normalize() == day
+                   and st.session_state.eq_md_sig == ec.data_signature(positions, values, _overlay_df()))
+        if current:
+            try:
+                ctx = _context(positions, portfolios)
+                if ctx is not None:
+                    key = (scope, st.session_state.eq_ctx_key)
+                    if st.session_state.get("daily_live_key") != key:
+                        live = daily.capture(ctx, names)
+                        # The reference request can fail without raising. Don't stamp old history as a new capture.
+                        live = live.loc[live.index.intersection(ctx["md"].snapshot.get(
+                            "PX_LAST", pd.Series(dtype=float)).dropna().index)]
+                        st.session_state.daily_live = live
+                        st.session_state.daily_live_key = key
+                    frame = st.session_state.daily_live
+                    if not frame.empty:
+                        captured = loaded_at
+                        if st.session_state.get("daily_saved_key") != key:
+                            daily.save_snapshot(scope, captured, frame)
+                            st.session_state.daily_saved_key = key
+                        if not positions.empty:
+                            result = _result(ctx)
+                    else:
+                        st.warning("No current Bloomberg stock quotes were returned for this screen.")
+            except Exception as exc:
+                st.warning(f"Live stock screen or trades unavailable: {exc}")
+        snapshots = daily.load_snapshots(scope, day)
+        if captured is None and snapshots:
+            captured, frame = next(iter(snapshots.values()))
+            st.info("Showing the last saved signal capture. Refresh for current quotes and engine-backed trades.")
+        if captured is not None:
+            frame, dates = daily.add_changes(frame, captured, snapshots)
+    view.render(history, frame, captured, dates, result, values, destinations, can_recommend=bool(portfolios))
 
 
 def _weights(ctx: dict) -> pd.Series:
@@ -338,6 +410,15 @@ def tab_recommendations(portfolios: tuple):
     alts = res["alternatives"]
     rb, ra = res["risk_before"] or {}, res["risk_after"] or {}
     rkey = st.session_state.eq_res_key
+    focus = st.session_state.get("daily_focus_rec")
+    if focus in res["targets"].index:
+        with st.expander(f"Dashboard focus: {focus}", expanded=True):
+            st.dataframe(res["targets"].loc[[focus]], width="stretch")
+            if not trades.empty and focus in trades["Ticker"].values:
+                st.dataframe(trades.loc[trades["Ticker"].eq(focus)], hide_index=True, width="stretch")
+            focused_alts = alt_mod.to_frame([a for a in alts if a["Ticker"] == focus])
+            if not focused_alts.empty:
+                st.dataframe(focused_alts, hide_index=True, width="stretch")
 
     c = st.columns(5)
     c[0].metric("Equity sleeve (CHF)", f"{ctx['sleeve']:,.0f}", border=True)
@@ -506,6 +587,11 @@ def tab_risk(portfolios: tuple):
     if ctx is None:
         return
     h = ctx["holdings"]
+    focus = st.session_state.get("daily_focus_risk")
+    if focus in ctx["signals"].index:
+        with st.expander(f"Dashboard focus: {focus}", expanded=True):
+            st.dataframe(ctx["signals"].loc[[focus]].T.rename(columns={focus: "Signal value"}).astype(str),
+                         width="stretch")
     w = _weights(ctx)
     if ctx["cov"].empty:
         st.warning("Not enough price history to estimate risk.")
@@ -613,6 +699,11 @@ def tab_vol_dashboard(portfolios: tuple):
     vt.insert(0, "Description", h["Description"].reindex(vt.index))
     vt.insert(1, "Weight", (h["MV CHF"] / ctx["sleeve"]).reindex(vt.index))
     regimes = sorted(vt["Vol regime"].dropna().unique().tolist())
+    focus = st.session_state.get("daily_focus_vol")
+    if focus in vt.index:
+        st.session_state.pop("daily_focus_vol")
+        st.session_state.eq_vol_name = focus
+        st.session_state.pop("eq_vol_regimes", None)
     pick = st.multiselect("Vol regime", regimes, default=regimes, key="eq_vol_regimes")
     shown = vt[vt["Vol regime"].isin(pick)]
 
