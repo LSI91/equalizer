@@ -72,14 +72,16 @@ Stored mode is the default on Community Cloud (detected from `/mount/src`). Live
 **Dataset** = `manifest.json` + `market.db` (same schema as `db/portviz.db`) + optional
 `overlay_market_data.db` + optional `seed/` folder. The manifest records the dataset id, version, as-of date,
 provenance (`source`, `license`, `redistribution`), file SHA-256 checksums and coverage. It is validated
-on load (schema, checksums, no observations after as-of). Datasets are never committed (`/datasets/` is
+on load (schema, checksums, and no rows dated after as-of in any dated table: price history, reference
+snapshots, dashboard captures and overlay observations). Datasets are never committed (`/datasets/` is
 gitignored) and can be swapped without code changes.
 
 - Synthetic demo (CC0, fictional `Z…` tickers, not real prices): `python tools/build_demo_dataset.py
   [--as-of YYYY-MM-DD]`. Built automatically into `datasets/demo` on first start if missing
   (`EQUALIZER_DEMO_AUTOBUILD=0` disables it; `EQUALIZER_DEMO_AS_OF` pins its date).
 - Export of the live cache (Bloomberg machine): `python tools/export_dataset.py --out datasets/desk
-  --as-of YYYY-MM-DD`. Using the app live with `EQUALIZER_RECORD_SNAPSHOTS` on (the default) records the
+  [--as-of YYYY-MM-DD]` (default today; rows dated later are cut from every dated table). Using the app
+  live with `EQUALIZER_RECORD_SNAPSHOTS` on (the default) records the
   reference fields and ISIN map that stored mode needs. Exports are marked `bloomberg` / `internal-only` and
   are **refused on a cloud deployment** until redistribution is approved (`--redistribution approved`).
   Portfolios and parameters are seeded only on request (`--seed-portfolios`, `--seed-config`, `--seed-etf`);
@@ -100,10 +102,14 @@ book, named put-spread configs). Workspaces are temporary and removed after 24 h
 | `EQUALIZER_CLOUD` | force cloud rules and limits |
 | `EQUALIZER_MAX_GRID`, `EQUALIZER_MAX_CONCURRENT_RUNS`, `EQUALIZER_MAX_BACKTEST_YEARS` | caps for expensive runs (cloud: 8, 1, 12) |
 
-Cost in cloud mode (`python tools/profile_memory.py`, synthetic demo): the equity pipeline needs < 15 MB of
-Python heap per run; loading overlay market data about 60 MB. A 5-year put-spread backtest takes about 30 s
-on one desktop core, so the research grid is capped and runs are serialised across sessions.
+Cost in cloud mode (`python tools/profile_memory.py`, synthetic demo; reports process RSS and peak RSS, add
+`--heap` for Python heap via tracemalloc): peak process RSS 351 MB on Linux / Python 3.12 (including the demo
+auto-build, an overlay backtest and a 4-run grid) and 297 MB on Windows / Python 3.14. The Streamlit server
+peaked at 384 MB RSS in a Linux container after all pages were opened and 3 sessions ran concurrently, well within
+the ~1 GB Community Cloud allowance. A 5-year put-spread backtest takes about 30 s on one desktop core, so the
+research grid is capped and runs are serialised across sessions.
 
-Community Cloud deployment: repo `LSI91/equalizer`, main file `streamlit_app.py`, Python 3.12 or newer
-(pandas 3 / numpy 2.4 pins). `blpapi` is installed on Windows only. Root-level Streamlit secrets become
-environment variables. Use a private app with invited viewers while data licensing is open.
+Community Cloud deployment: repo `LSI91/equalizer`, main file `streamlit_app.py`, Python 3.12 (the Cloud
+default; the full test suite passes there without `blpapi` and without network). `blpapi` is installed on
+Windows only. Root-level Streamlit secrets become environment variables. Use a private app with invited viewers
+while data licensing is open.

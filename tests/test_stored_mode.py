@@ -115,6 +115,35 @@ def test_manifest_records_coverage_and_validates(tmp_path, demo_root):
     assert m["coverage"]["identifier_map"] > 0 and m["coverage"]["overlay"]["series"] > 100
 
 
+def test_first_cloud_boot_auto_builds_the_demo_without_deadlocking(tmp_path, monkeypatch):
+    # Community Cloud first start: stored mode, no dataset configured or present yet.
+    monkeypatch.setenv("EQUALIZER_DATA_MODE", "stored")
+    monkeypatch.delenv("EQUALIZER_DATASET_DIR", raising=False)
+    monkeypatch.setenv("EQUALIZER_DEMO_AS_OF", AS_OF)
+    monkeypatch.setattr(runtime, "DEFAULT_DATASET_DIR", str(tmp_path / "datasets" / "demo"))
+    result = {}
+
+    def boot():
+        try:
+            result["as_of"] = runtime.as_of()
+        except BaseException as exc:  # surfaced below
+            result["error"] = exc
+
+    worker = threading.Thread(target=boot, daemon=True)
+    worker.start()
+    worker.join(timeout=300)
+    assert not worker.is_alive(), "demo auto-build deadlocked"
+    assert "error" not in result, result.get("error")
+    assert result["as_of"] == pd.Timestamp(AS_OF)
+    assert ds.validate(runtime.DEFAULT_DATASET_DIR) == []
+    with pytest.raises(RuntimeError, match="re-entered"):
+        demo_dataset._building.active = True
+        try:
+            demo_dataset.ensure_built(str(tmp_path / "other"))
+        finally:
+            demo_dataset._building.active = False
+
+
 def test_manifest_rejects_tampering_missing_tables_and_lookahead(tmp_path):
     tampered = _tiny_dataset(str(tmp_path / "tampered"))
     with sqlite3.connect(os.path.join(tampered, "market.db")) as conn:
@@ -137,6 +166,37 @@ def test_cloud_refuses_bloomberg_data_without_redistribution_approval(tmp_path):
     root = _tiny_dataset(str(tmp_path / "bbg"), provenance=bbg)
     assert ds.validate(root, cloud=False) == []
     assert any("redistribution" in e for e in ds.validate(root, cloud=True))
+
+
+def _dated_dataset(root, late_table=None, as_of="2025-06-30", late="2025-07-01"):
+    """Market + overlay DBs with one row in every dated table; ``late_table`` gets a row after as_of."""
+    from helpers import daily_dashboard
+    from helpers.put_spread_overlay import market_data as omd
+
+    day = lambda t: late if t == late_table else as_of  # noqa: E731
+    os.makedirs(root, exist_ok=True)
+    with closing(price_store.connect(os.path.join(root, "market.db"))) as conn, conn:
+        conn.execute("INSERT INTO price_history VALUES ('X Index', 'X Index', 'PX_LAST', ?, 1.0, 'now')",
+                     (day("price_history"),))
+        conn.execute("INSERT INTO reference_snapshot VALUES ('X Index', 'NAME', '\"X\"', ?, 'now')",
+                     (day("reference_snapshot"),))
+        conn.execute(daily_dashboard._SNAPSHOT_SCHEMA)
+        conn.execute("INSERT INTO daily_signal_snapshots VALUES ('all', ?, 'now', '{}')",
+                     (day("daily_signal_snapshots"),))
+    omd.MarketDataCache(os.path.join(root, "overlay.db"))
+    with closing(sqlite3.connect(os.path.join(root, "overlay.db"))) as conn, conn:
+        conn.execute("INSERT INTO obs VALUES ('VIX', ?, 15.0, 'now')", (day("obs"),))
+    ds.write_manifest(root, dataset_id="t", version="1", as_of=as_of,
+                      provenance={"source": "synthetic", "license": "CC0-1.0", "redistribution": "unrestricted"},
+                      files={"market_db": "market.db", "overlay_db": "overlay.db"}, seed=None)
+    return root
+
+
+@pytest.mark.parametrize("table", ["price_history", "reference_snapshot", "daily_signal_snapshots", "obs"])
+def test_manifest_rejects_rows_after_as_of_in_every_dated_table(tmp_path, table):
+    assert ds.validate(_dated_dataset(str(tmp_path / "ok")), cloud=False) == []
+    errors = ds.validate(_dated_dataset(str(tmp_path / table), late_table=table), cloud=False)
+    assert len(errors) == 1 and f"{table} has rows after as_of" in errors[0]
 
 
 def test_export_turns_a_live_cache_into_a_point_in_time_internal_dataset(tmp_path, capsys):
@@ -165,6 +225,81 @@ def test_export_turns_a_live_cache_into_a_point_in_time_internal_dataset(tmp_pat
     assert any("redistribution" in e for e in ds.validate(out, cloud=True))
     with closing(sqlite3.connect(live)) as conn:
         assert conn.execute("SELECT COUNT(*) FROM price_history").fetchone()[0] == 3  # source untouched
+
+    # A cache used live after the cutoff: late snapshots, signal captures and overlay observations are cut.
+    src = _dated_dataset(str(tmp_path / "late_src"), late_table=None, as_of="2025-07-01")
+    m = exporter.export(str(tmp_path / "cut"), market_db=os.path.join(src, "market.db"),
+                        overlay_db=os.path.join(src, "overlay.db"), as_of="2025-06-30", history_years=None,
+                        dataset_id="desk", version=None, source="bloomberg", redistribution="internal-only",
+                        license_text="internal")
+    assert ds.validate(str(tmp_path / "cut"), cloud=False) == []
+    cov = m["coverage"]
+    assert "PX_LAST" not in cov["price_history"] and cov["reference_snapshot"]["identifiers"] == 0
+    assert cov["daily_signal_snapshots"] == 0 and cov["overlay"]["series"] == 0
+
+
+# ---------------------------------------------------------------------------
+# Live mode is unaffected by the offline machinery
+# ---------------------------------------------------------------------------
+
+def _forbidden(*args, **kwargs):
+    raise AssertionError("live mode consulted the stored dataset")
+
+
+def test_live_mode_keeps_bloomberg_paths_and_never_touches_the_dataset(tmp_path, monkeypatch):
+    import sys
+    import types
+
+    from helpers.put_spread_overlay import market_data as omd
+
+    blp, yf = object(), types.ModuleType("yfinance")
+    monkeypatch.setattr(ph, "blpapi", blp)
+    monkeypatch.setitem(sys.modules, "yfinance", yf)
+    monkeypatch.setattr(runtime, "dataset", _forbidden)
+    monkeypatch.setattr(runtime, "dataset_dir", _forbidden)
+    monkeypatch.setattr(demo_dataset, "ensure_built", _forbidden)
+    live_db = str(tmp_path / "portviz.db")
+    monkeypatch.setattr(price_store, "DB_PATH", live_db)
+    monkeypatch.setenv("EQUALIZER_RECORD_SNAPSHOTS", "1")
+
+    calls = []
+
+    def bbg_px_last(tickers):
+        calls.append(tickers)
+        return pd.DataFrame({"A US Equity": [10.0]})
+
+    px_last = refdata.route("get_px_last", bbg_px_last)
+    assert px_last(["A US Equity"]).iloc[0, 0] == 10.0 and calls == [["A US Equity"]]
+    assert refdata.read_reference(["A US Equity"], ["PX_LAST"], live_db) == {("a us equity", "PX_LAST"): 10.0}
+
+    def broken(*args, **kwargs):
+        raise sqlite3.OperationalError("database is locked")
+
+    monkeypatch.setattr(refdata, "record_values", broken)
+    assert px_last(["A US Equity"]).iloc[0, 0] == 10.0 and len(calls) == 2  # recording failure is swallowed
+
+    with closing(price_store.connect()) as conn, conn:  # writable live cache, not the read-only dataset
+        conn.execute("INSERT INTO price_history VALUES ('A', 'A', 'PX_LAST', '2025-01-02', 1.0, 'now')")
+    assert runtime.mode() == runtime.LIVE and not runtime.is_cloud()
+    assert runtime.today() == pd.Timestamp.today().normalize()
+    assert runtime.user_path("params", "live.json") == "live.json"
+    assert runtime.overlay_db_path("overlay.db") == "overlay.db"
+    assert runtime.limits()["max_grid_combinations"] == 500
+    assert omd.last_completed_session() < dt.date.today()  # calendar-based, no dataset lookup
+    assert ph.blpapi is blp and sys.modules["yfinance"] is yf
+
+
+def test_data_mode_resolution(monkeypatch):
+    monkeypatch.delenv("EQUALIZER_DATA_MODE")
+    monkeypatch.setenv("EQUALIZER_CLOUD", "0")
+    assert runtime.mode() == runtime.LIVE  # desk default, even if a dataset folder exists
+    monkeypatch.setenv("EQUALIZER_CLOUD", "1")
+    assert runtime.mode() == runtime.STORED  # Community Cloud default
+    monkeypatch.setenv("EQUALIZER_DATA_MODE", "LIVE ")
+    assert runtime.mode() == runtime.LIVE  # explicit choice wins over cloud detection
+    monkeypatch.setenv("EQUALIZER_DATA_MODE", "offline")
+    with pytest.raises(ValueError, match="must be 'live' or 'stored'"):
+        runtime.mode()  # a typo fails loudly instead of silently picking a mode
 
 
 # ---------------------------------------------------------------------------
@@ -217,10 +352,12 @@ def test_recorded_bloomberg_responses_are_served_back_in_stored_mode(tmp_path, m
     wrapped = refdata.route("get_bbg_reference_fields", lambda tickers, fields: live)
     assert wrapped(["AAPL US Equity"], ["PE_RATIO", "CRNCY", "EXPECTED_REPORT_DT"]) is live
     refdata.route("get_full_bbg_tickers_from_isins", lambda ids: ["AAPL US Equity"])(["US0378331005"])
+    recorded_on = dt.date.today().isoformat()  # live recording stamps snapshots with the capture date
     with closing(price_store.connect(db)) as conn, conn:
         conn.execute("INSERT INTO price_history VALUES ('AAPL US Equity', 'AAPL US Equity', 'PX_LAST', ?, 200.0, 'n')",
-                     (AS_OF,))
-    ds.write_manifest(root, dataset_id="rec", version="1", as_of=AS_OF, files={"market_db": "market.db"}, seed=None,
+                     (recorded_on,))
+    ds.write_manifest(root, dataset_id="rec", version="1", as_of=recorded_on, files={"market_db": "market.db"},
+                      seed=None,
                       provenance={"source": "bloomberg", "license": "internal", "redistribution": "internal-only"})
 
     monkeypatch.setenv("EQUALIZER_DATA_MODE", "stored")

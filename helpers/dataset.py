@@ -36,6 +36,13 @@ SOURCES = ("synthetic", "public", "bloomberg")
 REDISTRIBUTION = ("unrestricted", "approved", "internal-only")
 FILE_KINDS = {"market_db": True, "overlay_db": False}  # kind -> required
 
+# Dated tables that must not hold anything after the manifest as-of date (point-in-time datasets).
+# Only tables present in the file are checked; dates are compared on their ISO day prefix.
+AS_OF_COLUMNS = {
+    "market_db": {"price_history": "date", "reference_snapshot": "as_of", "daily_signal_snapshots": "day"},
+    "overlay_db": {"obs": "date"},
+}
+
 REQUIRED_SCHEMA = {
     "market_db": {
         "price_history": {"identifier", "bbg_ticker", "field", "date", "value", "fetched_at"},
@@ -199,11 +206,13 @@ def validate(root: str, *, verify_checksums: bool = True, cloud: bool | None = N
                 errors.append(f"files.{kind}: table '{table}' missing")
             elif not cols <= tables[table]:
                 errors.append(f"files.{kind}: table '{table}' lacks columns {sorted(cols - tables[table])}")
-        if kind == "market_db" and "price_history" in tables:
+        cutoff = {t: c for t, c in AS_OF_COLUMNS[kind].items() if t in tables and c in tables[t]}
+        if cutoff:
             with _connect_ro(full) as conn:
-                last = conn.execute("SELECT MAX(date) FROM price_history").fetchone()[0]
-            if last and dt.date.fromisoformat(last) > as_of:
-                errors.append(f"price_history has observations after as_of ({last} > {as_of})")
+                for table, col in cutoff.items():
+                    last = conn.execute(f'SELECT MAX(substr("{col}", 1, 10)) FROM "{table}"').fetchone()[0]
+                    if last and last > as_of.isoformat():
+                        errors.append(f"files.{kind}: {table} has rows after as_of ({table}.{col} {last} > {as_of})")
 
     seed = m.get("seed")
     if seed and (_safe_rel(root, seed) is None or not os.path.isdir(os.path.join(root, seed))):

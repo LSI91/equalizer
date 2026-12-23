@@ -99,6 +99,7 @@ FX_START = {"USDCHF Curncy": 0.90, "EURCHF Curncy": 0.97, "EURUSD Curncy": 1.08}
 ISIN_PREFIX = "QQ"  # not an ISO country code, so these ISINs can never collide with real ones
 
 _build_lock = threading.Lock()
+_building = threading.local()
 
 
 def default_as_of(today: dt.date | None = None) -> dt.date:
@@ -415,10 +416,16 @@ def build(root: str, as_of: dt.date | str | None = None, *, seed: int = 20240607
 
 def ensure_built(root: str, as_of: dt.date | str | None = None) -> bool:
     """Build the demo dataset once if ``root`` has no manifest; returns True when built."""
+    if getattr(_building, "active", False):
+        raise RuntimeError("demo dataset build re-entered itself (it must not resolve the active dataset)")
     with _build_lock:
         if os.path.isfile(os.path.join(root, ds.MANIFEST)):
             return False
-        build(root, as_of)
+        _building.active = True
+        try:
+            build(root, as_of)
+        finally:
+            _building.active = False
         return True
 
 

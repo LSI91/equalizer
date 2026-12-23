@@ -1,6 +1,11 @@
 """Keep the suite in live mode and undo stored-mode process changes after each test."""
 
+import os
 import sys
+
+# Also at import time: class-level setup runs before function fixtures, and on a Community Cloud-like
+# host (/mount/src) the default mode would otherwise be stored.
+os.environ.update(EQUALIZER_DATA_MODE="live", EQUALIZER_RECORD_SNAPSHOTS="0", EQUALIZER_CLOUD="0")
 
 import pytest
 

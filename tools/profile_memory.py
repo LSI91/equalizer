@@ -1,10 +1,11 @@
 """Profile memory of the main stored-mode workloads (Community Cloud allows ~1 GB per app).
 
-    python tools/profile_memory.py [--dataset datasets/demo]
+    python tools/profile_memory.py [--dataset datasets/demo] [--heap]
 
-Reports process RSS (psutil, if installed) and the Python heap peak (tracemalloc) after
-each stage: portfolio load, market data load, analysis, recommendation, overlay backtest
-and a small research grid at the cloud cap.
+Reports, after each stage (portfolio load, market data load, analysis, recommendation, overlay
+backtest and a small research grid at the cloud cap), the process RSS and the process peak RSS
+(high-water mark since start, incl. interpreter and imports). ``--heap`` adds the Python heap peak
+per stage via tracemalloc, which slows the run several-fold and adds its own overhead to RSS.
 """
 
 import argparse
@@ -20,17 +21,44 @@ import tracemalloc
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 
-def _rss_mb():
-    try:
-        import psutil
-    except ImportError:
-        return float("nan")
-    return psutil.Process().memory_info().rss / 1e6
+def rss_mb() -> tuple[float, float]:
+    """(current RSS, peak RSS) of this process in MB, without third-party packages."""
+    if sys.platform.startswith("linux"):
+        vals = {}
+        with open("/proc/self/status") as fh:
+            for line in fh:
+                key, _, rest = line.partition(":")
+                if key in ("VmRSS", "VmHWM"):
+                    vals[key] = int(rest.split()[0]) * 1024 / 1e6
+        return vals.get("VmRSS", float("nan")), vals.get("VmHWM", float("nan"))
+    if sys.platform == "win32":
+        import ctypes
+        from ctypes import wintypes
+
+        class Counters(ctypes.Structure):
+            _fields_ = [("cb", wintypes.DWORD), ("PageFaultCount", wintypes.DWORD),
+                        ("PeakWorkingSetSize", ctypes.c_size_t), ("WorkingSetSize", ctypes.c_size_t),
+                        ("QuotaPeakPagedPoolUsage", ctypes.c_size_t), ("QuotaPagedPoolUsage", ctypes.c_size_t),
+                        ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t), ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
+                        ("PagefileUsage", ctypes.c_size_t), ("PeakPagefileUsage", ctypes.c_size_t)]
+
+        c = Counters()
+        c.cb = ctypes.sizeof(c)
+        psapi, kernel32 = ctypes.WinDLL("psapi"), ctypes.WinDLL("kernel32")
+        kernel32.GetCurrentProcess.restype = wintypes.HANDLE
+        psapi.GetProcessMemoryInfo.argtypes = [wintypes.HANDLE, ctypes.POINTER(Counters), wintypes.DWORD]
+        if psapi.GetProcessMemoryInfo(kernel32.GetCurrentProcess(), ctypes.byref(c), c.cb):
+            return c.WorkingSetSize / 1e6, c.PeakWorkingSetSize / 1e6
+        return float("nan"), float("nan")
+    import resource  # macOS: ru_maxrss in bytes, no portable current RSS
+
+    return float("nan"), resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1e6
 
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--dataset", default=None, help="dataset folder (default: datasets/demo, built if missing)")
+    ap.add_argument("--heap", action="store_true", help="also trace the Python heap peak per stage (slow)")
     args = ap.parse_args(argv)
     os.environ["EQUALIZER_DATA_MODE"] = "stored"
     os.environ.setdefault("EQUALIZER_CLOUD", "1")  # apply the cloud run limits
@@ -44,15 +72,18 @@ def main(argv=None) -> int:
     from helpers.put_spread_overlay import batch, engine, market_data as omd
     from helpers.put_spread_overlay.config import StrategyConfig
 
-    rows = []
-    tracemalloc.start()
+    rows = [("imports", 0.0, float("nan"), *rss_mb())]
+    if args.heap:
+        tracemalloc.start()
 
     def stage(name, fn):
-        tracemalloc.reset_peak()
+        if args.heap:
+            tracemalloc.reset_peak()
         t = time.perf_counter()
         with contextlib.redirect_stdout(io.StringIO()):
             out = fn()
-        rows.append((name, time.perf_counter() - t, tracemalloc.get_traced_memory()[1] / 1e6, _rss_mb()))
+        heap = tracemalloc.get_traced_memory()[1] / 1e6 if args.heap else float("nan")
+        rows.append((name, time.perf_counter() - t, heap, *rss_mb()))
         return out
 
     with runtime.use_workspace(tempfile.mkdtemp(prefix="eq-profile-")):
@@ -80,10 +111,12 @@ def main(argv=None) -> int:
             if not failed.empty:
                 print(failed.to_string())
 
-    print(f"dataset {ds.manifest['dataset_id']} {ds.manifest['version']} as of {ds.as_of}")
-    print(f"{'stage':<28}{'seconds':>9}{'py peak MB':>12}{'RSS MB':>9}")
-    for name, sec, peak, rss in rows:
-        print(f"{name:<28}{sec:>9.1f}{peak:>12.1f}{rss:>9.0f}")
+    print(f"dataset {ds.manifest['dataset_id']} {ds.manifest['version']} as of {ds.as_of} | "
+          f"{sys.platform} Python {sys.version.split()[0]}")
+    print(f"{'stage':<28}{'seconds':>9}{'py peak MB':>12}{'RSS MB':>9}{'peak RSS MB':>13}")
+    for name, sec, peak, rss, hwm in rows:
+        print(f"{name:<28}{sec:>9.1f}{peak:>12.1f}{rss:>9.0f}{hwm:>13.0f}")
+    print(f"process peak RSS: {rows[-1][4]:.0f} MB")
     return 0
 
 

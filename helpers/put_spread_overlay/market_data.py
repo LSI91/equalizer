@@ -123,7 +123,9 @@ class MarketDataCache:
     def __init__(self, db_path: str | None = None):
         # Resolved at call time: in stored mode the default is the dataset's read-only overlay DB.
         self.db_path = db_path or runtime.overlay_db_path(DEFAULT_DB_PATH)
-        self.read_only = runtime.is_stored() and \
+        # A file that does not exist yet cannot be the dataset copy; skipping the lookup also keeps the
+        # demo builder (which creates this cache while the dataset is still missing) from re-entering itself.
+        self.read_only = runtime.is_stored() and os.path.isfile(self.db_path) and \
             self.db_path == runtime.dataset().path("overlay_db", required=False)
         if self.read_only:
             return

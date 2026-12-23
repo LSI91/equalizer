@@ -6,8 +6,10 @@ reference snapshot and ISIN map into ``db/portviz.db``)::
     python tools/export_dataset.py --out datasets/desk --as-of 2026-12-22
     python -m helpers.dataset validate datasets/desk
 
-The copy is made with SQLite's backup API (safe while the app is running), observations after
-``--as-of`` are removed and the result is validated against the manifest schema. Provenance
+The copy is made with SQLite's backup API (safe while the app is running), rows dated after
+``--as-of`` are removed from every dated table (price history, reference snapshots, signal
+captures, overlay observations; see ``helpers.dataset.AS_OF_COLUMNS``) and the result is
+validated against the manifest schema. Provenance
 defaults to ``bloomberg`` / ``internal-only``, which the validator refuses on a shared cloud
 deployment until redistribution is approved (``--redistribution approved``).
 
@@ -40,13 +42,20 @@ def _backup(src: str, dst: str) -> None:
         s.backup(d)
 
 
-def _trim(path: str, table: str, as_of: str, start: str | None, schema=None) -> int:
+def _trim(path: str, kind: str, as_of: str, start: str | None, schema=None) -> dict[str, int]:
+    """Drop rows dated after ``as_of`` from every dated table (and history before ``start``)."""
+    removed: dict[str, int] = {}
     with closing(sqlite3.connect(path)) as conn:
         if schema:
             schema(conn)
-        removed = conn.execute(f"DELETE FROM {table} WHERE date > ?", (as_of,)).rowcount
-        if start:
-            removed += conn.execute(f"DELETE FROM {table} WHERE date < ?", (start,)).rowcount
+        tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        for table, col in ds.AS_OF_COLUMNS[kind].items():
+            if table not in tables:
+                continue
+            n = conn.execute(f'DELETE FROM "{table}" WHERE substr("{col}", 1, 10) > ?', (as_of,)).rowcount
+            if start and table in ("price_history", "obs"):
+                n += conn.execute(f'DELETE FROM "{table}" WHERE "{col}" < ?', (start,)).rowcount
+            removed[table] = n
         conn.commit()
         conn.execute("VACUUM")
     return removed
@@ -86,12 +95,12 @@ def export(out: str, *, market_db: str, overlay_db: str | None, as_of: str, hist
         files = {"market_db": "market.db"}
         mdb = os.path.join(tmp, "market.db")
         _backup(market_db, mdb)
-        dropped = _trim(mdb, "price_history", as_of, start, price_store._init_schema)
-        print(f"market.db: removed {dropped} observations outside [{start or 'start'}, {as_of}]")
+        dropped = _trim(mdb, "market_db", as_of, start, price_store._init_schema)
+        print(f"market.db: removed outside [{start or 'start'}, {as_of}]: {dropped}")
         if overlay_db:
             odb = os.path.join(tmp, "overlay_market_data.db")
             _backup(overlay_db, odb)
-            print(f"overlay_market_data.db: removed {_trim(odb, 'obs', as_of, start)} observations")
+            print(f"overlay_market_data.db: removed {_trim(odb, 'overlay_db', as_of, start)}")
             files["overlay_db"] = "overlay_market_data.db"
 
         counts = _counts(mdb)
@@ -136,7 +145,9 @@ def main(argv=None) -> int:
     p.add_argument("--market-db", default=price_store.DB_PATH)
     p.add_argument("--overlay-db", default=os.path.join(REPO_DIR, "db", "overlay_market_data.db"))
     p.add_argument("--no-overlay", action="store_true")
-    p.add_argument("--as-of", default=None, help="ISO date (default: yesterday)")
+    p.add_argument("--as-of", default=None,
+                   help="ISO date (default: today, the date live mode stamps on recorded snapshots); "
+                        "rows dated later are dropped")
     p.add_argument("--history-years", type=float, default=None, help="drop history older than this")
     p.add_argument("--dataset-id", default="equalizer-desk")
     p.add_argument("--version", default=None)
@@ -148,7 +159,7 @@ def main(argv=None) -> int:
     p.add_argument("--seed-etf", default=None, help="folder holding ETF member files")
     p.add_argument("--force", action="store_true", help="replace an existing --out folder")
     a = p.parse_args(argv)
-    as_of = a.as_of or (dt.date.today() - dt.timedelta(days=1)).isoformat()
+    as_of = a.as_of or dt.date.today().isoformat()
     dt.date.fromisoformat(as_of)
     overlay = None if a.no_overlay or not os.path.isfile(a.overlay_db) else a.overlay_db
     m = export(a.out, market_db=a.market_db, overlay_db=overlay, as_of=as_of, history_years=a.history_years,
