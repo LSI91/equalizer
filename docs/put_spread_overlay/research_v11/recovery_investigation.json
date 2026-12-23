@@ -1,0 +1,113 @@
+{
+ "A0_v1_legacy": {
+  "unit_check_max_abs_diff": 2.220446049250313e-16,
+  "fx_effect_mean_base_minus_points": -0.005671881713584848,
+  "matched_quantities": true,
+  "identical_expiries": true,
+  "avg_short_cost_drag_recovery_pts": 0.010228401668718261,
+  "avg_long_entry_spread_pct_of_mid": 0.02,
+  "n_executed": 54,
+  "n_full_recovery": 1,
+  "max_executed_recovery": 1.1995592837477855,
+  "pct_optimized": 0.0,
+  "pct_regime_strike_binding": 1.0,
+  "avg_elapsed_days_at_monetization": 75.72222222222223,
+  "median_elapsed_days_at_monetization": 74.0,
+  "pct_tranches_ever_100pct_while_unmatched": {
+   "recovery_150": 0.03205128205128205,
+   "recovery_175": 0.019230769230769232,
+   "recovery_200": 0.019230769230769232
+  },
+  "max_available_recovery_while_unmatched": {
+   "recovery_150": 1.4737915811843865,
+   "recovery_175": 1.264707521944078,
+   "recovery_200": 1.085032632842054
+  },
+  "eligible_days": 206,
+  "pct_eligible_days_target_achievable": 0.014563106796116505,
+  "pct_eligible_days_full_recovery_available": 0.014563106796116505,
+  "pct_eligible_days_optimizer_active": 0.014563106796116505,
+  "avg_mid_vs_exec_recovery_gap": 0.009454487607052033,
+  "pricing_quality_mix": {
+   "INTERPOLATED": 0.838960231980116,
+   "CONTROLLED_EXTRAPOLATION": 0.16015948632974317,
+   "INVALID": 0.0008802816901408451
+  },
+  "pct_regime_strike_unpriceable": 0.26184738955823295,
+  "pct_tranches_long_value_ever_above_entry_premium": 0.8397435897435898
+ },
+ "B3_linear20_hurdle": {
+  "unit_check_max_abs_diff": 2.220446049250313e-16,
+  "fx_effect_mean_base_minus_points": 0.0009172272803687727,
+  "matched_quantities": true,
+  "identical_expiries": true,
+  "avg_short_cost_drag_recovery_pts": 0.01355435641622699,
+  "avg_long_entry_spread_pct_of_mid": 0.019999999999999997,
+  "n_executed": 30,
+  "n_full_recovery": 1,
+  "max_executed_recovery": 1.1995592837477855,
+  "pct_optimized": 0.8666666666666667,
+  "pct_regime_strike_binding": 0.13333333333333333,
+  "avg_elapsed_days_at_monetization": 83.4,
+  "median_elapsed_days_at_monetization": 78.0,
+  "pct_tranches_ever_100pct_while_unmatched": {
+   "recovery_150": 0.10144927536231885,
+   "recovery_175": 0.06159420289855073,
+   "recovery_200": 0.043478260869565216
+  },
+  "max_available_recovery_while_unmatched": {
+   "recovery_150": 2.064647752452061,
+   "recovery_175": 1.7241455769499623,
+   "recovery_200": 1.4413828701558078
+  },
+  "eligible_days": 3488,
+  "pct_eligible_days_target_achievable": 0.016341743119266054,
+  "pct_eligible_days_full_recovery_available": 0.0022935779816513763,
+  "pct_eligible_days_optimizer_active": 0.012327981651376147,
+  "avg_mid_vs_exec_recovery_gap": 0.005686568100495389,
+  "pricing_quality_mix": {
+   "INTERPOLATED": 0.7781861672646656,
+   "CONTROLLED_EXTRAPOLATION": 0.1816166389545229,
+   "INVALID": 0.040197193780811526
+  },
+  "pct_regime_strike_unpriceable": 0.4624772313296903,
+  "pct_tranches_long_value_ever_above_entry_premium": 0.8115942028985508
+ },
+ "B2_linear20_opt": {
+  "unit_check_max_abs_diff": 2.220446049250313e-16,
+  "fx_effect_mean_base_minus_points": 0.00356972021366504,
+  "matched_quantities": true,
+  "identical_expiries": true,
+  "avg_short_cost_drag_recovery_pts": 0.008419647839699184,
+  "avg_long_entry_spread_pct_of_mid": 0.020000000000000004,
+  "n_executed": 138,
+  "n_full_recovery": 1,
+  "max_executed_recovery": 1.1995592837477855,
+  "pct_optimized": 0.07971014492753623,
+  "pct_regime_strike_binding": 0.9202898550724637,
+  "avg_elapsed_days_at_monetization": 66.64492753623189,
+  "median_elapsed_days_at_monetization": 59.5,
+  "pct_tranches_ever_100pct_while_unmatched": {
+   "recovery_150": 0.0547112462006079,
+   "recovery_175": 0.0364741641337386,
+   "recovery_200": 0.02127659574468085
+  },
+  "max_available_recovery_while_unmatched": {
+   "recovery_150": 1.6117563670300974,
+   "recovery_175": 1.399402159441543,
+   "recovery_200": 1.255872687990087
+  },
+  "eligible_days": 2178,
+  "pct_eligible_days_target_achievable": 0.007805325987144169,
+  "pct_eligible_days_full_recovery_available": 0.0013774104683195593,
+  "pct_eligible_days_optimizer_active": 0.0036730945821854912,
+  "avg_mid_vs_exec_recovery_gap": 0.0074183474479802645,
+  "pricing_quality_mix": {
+   "INTERPOLATED": 0.756604050484297,
+   "CONTROLLED_EXTRAPOLATION": 0.1858428725173662,
+   "INVALID": 0.057553076998336755
+  },
+  "pct_regime_strike_unpriceable": 0.4968506854390515,
+  "pct_tranches_long_value_ever_above_entry_premium": 0.8085106382978723
+ }
+}

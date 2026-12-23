@@ -1,0 +1,327 @@
+{
+ "A0_v1_legacy": {
+  "n_spreads": 54,
+  "n_with_utilization": 54,
+  "max_utilization_distribution": {
+   "count": 54.0,
+   "mean": 0.2790616814385872,
+   "std": 0.20829244358781687,
+   "min": 0.022895177083058677,
+   "10%": 0.07171537501706139,
+   "25%": 0.1369278927310747,
+   "50%": 0.21085535302417233,
+   "75%": 0.3989554001598883,
+   "90%": 0.5372657149501695,
+   "max": 0.8307950987421412
+  },
+  "reached": {
+   "25%": {
+    "count": 20,
+    "pct": 0.37037037037037035
+   },
+   "50%": {
+    "count": 8,
+    "pct": 0.14814814814814814
+   },
+   "60%": {
+    "count": 5,
+    "pct": 0.09259259259259259
+   },
+   "70%": {
+    "count": 5,
+    "pct": 0.09259259259259259
+   },
+   "80%": {
+    "count": 2,
+    "pct": 0.037037037037037035
+   },
+   "85%": {
+    "count": 0,
+    "pct": 0.0
+   },
+   "90%": {
+    "count": 0,
+    "pct": 0.0
+   },
+   "95%": {
+    "count": 0,
+    "pct": 0.0
+   }
+  },
+  "exit_threshold": 0.9,
+  "exit_signals": 0,
+  "exit_signal_count_tranches": 0,
+  "failed_revalidations": 0,
+  "executed_exits": 0,
+  "avg_remaining_days_at_max": 86.94444444444444,
+  "avg_vix_at_max": 36.515740740740746,
+  "avg_spx_return_at_max": -0.10821053329070193,
+  "avg_days_from_short_to_max": 19.703703703703702,
+  "verification": {
+   "n": 300,
+   "max_abs_diff": 0.0,
+   "avg_utilization": 0.08734545046287075,
+   "avg_trade_pnl_as_pct_of_max_payoff": 0.03487377181801202
+  }
+ },
+ "A4_mand_H20": {
+  "n_spreads": 137,
+  "n_with_utilization": 137,
+  "max_utilization_distribution": {
+   "count": 137.0,
+   "mean": 0.3130623952842575,
+   "std": 0.2400418208500278,
+   "min": 0.022895177083058677,
+   "10%": 0.09464728601712477,
+   "25%": 0.14088315698909742,
+   "50%": 0.22384870972423104,
+   "75%": 0.41220427861486153,
+   "90%": 0.7020399450357194,
+   "max": 0.9346940815914829
+  },
+  "reached": {
+   "25%": {
+    "count": 59,
+    "pct": 0.4306569343065693
+   },
+   "50%": {
+    "count": 28,
+    "pct": 0.20437956204379562
+   },
+   "60%": {
+    "count": 19,
+    "pct": 0.1386861313868613
+   },
+   "70%": {
+    "count": 14,
+    "pct": 0.10218978102189781
+   },
+   "80%": {
+    "count": 10,
+    "pct": 0.072992700729927
+   },
+   "85%": {
+    "count": 9,
+    "pct": 0.06569343065693431
+   },
+   "90%": {
+    "count": 8,
+    "pct": 0.058394160583941604
+   },
+   "95%": {
+    "count": 0,
+    "pct": 0.0
+   }
+  },
+  "exit_threshold": 0.9,
+  "exit_signals": 12,
+  "exit_signal_count_tranches": 12,
+  "failed_revalidations": 5,
+  "executed_exits": 7,
+  "avg_remaining_days_at_max": 87.55474452554745,
+  "avg_vix_at_max": 35.6334306569343,
+  "avg_spx_return_at_max": -0.10705551715050718,
+  "avg_days_from_short_to_max": 27.642335766423358,
+  "verification": {
+   "n": 300,
+   "max_abs_diff": 0.0,
+   "avg_utilization": 0.10914777902991654,
+   "avg_trade_pnl_as_pct_of_max_payoff": -0.0153982714051905
+  }
+ },
+ "A1_mand_H0": {
+  "n_spreads": 155,
+  "n_with_utilization": 155,
+  "max_utilization_distribution": {
+   "count": 155.0,
+   "mean": 0.3092148863890333,
+   "std": 0.22572822613871038,
+   "min": 0.022895177083058677,
+   "10%": 0.11527407756820574,
+   "25%": 0.15984175499841524,
+   "50%": 0.2278239461217175,
+   "75%": 0.40623847555600057,
+   "90%": 0.6840199779919959,
+   "max": 0.9263149203639772
+  },
+  "reached": {
+   "25%": {
+    "count": 70,
+    "pct": 0.45161290322580644
+   },
+   "50%": {
+    "count": 28,
+    "pct": 0.18064516129032257
+   },
+   "60%": {
+    "count": 21,
+    "pct": 0.13548387096774195
+   },
+   "70%": {
+    "count": 13,
+    "pct": 0.08387096774193549
+   },
+   "80%": {
+    "count": 10,
+    "pct": 0.06451612903225806
+   },
+   "85%": {
+    "count": 8,
+    "pct": 0.05161290322580645
+   },
+   "90%": {
+    "count": 7,
+    "pct": 0.04516129032258064
+   },
+   "95%": {
+    "count": 0,
+    "pct": 0.0
+   }
+  },
+  "exit_threshold": 0.9,
+  "exit_signals": 12,
+  "exit_signal_count_tranches": 12,
+  "failed_revalidations": 6,
+  "executed_exits": 6,
+  "avg_remaining_days_at_max": 101.2516129032258,
+  "avg_vix_at_max": 35.14051612903225,
+  "avg_spx_return_at_max": -0.10277687075928096,
+  "avg_days_from_short_to_max": 31.677419354838708,
+  "verification": {
+   "n": 300,
+   "max_abs_diff": 0.0,
+   "avg_utilization": 0.10582557169507298,
+   "avg_trade_pnl_as_pct_of_max_payoff": -0.013939548508144748
+  }
+ },
+ "B3_linear20_hurdle": {
+  "n_spreads": 30,
+  "n_with_utilization": 30,
+  "max_utilization_distribution": {
+   "count": 30.0,
+   "mean": 0.47231337161325126,
+   "std": 0.22039225854465225,
+   "min": 0.11702995053476921,
+   "10%": 0.2474979282045223,
+   "25%": 0.29233433923706664,
+   "50%": 0.4262100248579494,
+   "75%": 0.6519549117001112,
+   "90%": 0.7253607706628578,
+   "max": 0.9212644016069185
+  },
+  "reached": {
+   "25%": {
+    "count": 26,
+    "pct": 0.8666666666666667
+   },
+   "50%": {
+    "count": 11,
+    "pct": 0.36666666666666664
+   },
+   "60%": {
+    "count": 10,
+    "pct": 0.3333333333333333
+   },
+   "70%": {
+    "count": 6,
+    "pct": 0.2
+   },
+   "80%": {
+    "count": 3,
+    "pct": 0.1
+   },
+   "85%": {
+    "count": 2,
+    "pct": 0.06666666666666667
+   },
+   "90%": {
+    "count": 1,
+    "pct": 0.03333333333333333
+   },
+   "95%": {
+    "count": 0,
+    "pct": 0.0
+   }
+  },
+  "exit_threshold": 0.9,
+  "exit_signals": 2,
+  "exit_signal_count_tranches": 2,
+  "failed_revalidations": 1,
+  "executed_exits": 1,
+  "avg_remaining_days_at_max": 75.23333333333333,
+  "avg_vix_at_max": 43.737999999999985,
+  "avg_spx_return_at_max": -0.20183654260230288,
+  "avg_days_from_short_to_max": 23.733333333333334,
+  "verification": {
+   "n": 300,
+   "max_abs_diff": 0.0,
+   "avg_utilization": 0.17143421540858772,
+   "avg_trade_pnl_as_pct_of_max_payoff": 0.1360178250319531
+  }
+ },
+ "B2_linear20_opt": {
+  "n_spreads": 138,
+  "n_with_utilization": 138,
+  "max_utilization_distribution": {
+   "count": 138.0,
+   "mean": 0.3132200376374293,
+   "std": 0.24173604384239092,
+   "min": 0.022895177083058677,
+   "10%": 0.09644846080819666,
+   "25%": 0.14051844205905137,
+   "50%": 0.22410704808275145,
+   "75%": 0.4118130512487884,
+   "90%": 0.7195635194018991,
+   "max": 0.9346940815914829
+  },
+  "reached": {
+   "25%": {
+    "count": 59,
+    "pct": 0.427536231884058
+   },
+   "50%": {
+    "count": 27,
+    "pct": 0.1956521739130435
+   },
+   "60%": {
+    "count": 19,
+    "pct": 0.13768115942028986
+   },
+   "70%": {
+    "count": 15,
+    "pct": 0.10869565217391304
+   },
+   "80%": {
+    "count": 11,
+    "pct": 0.07971014492753623
+   },
+   "85%": {
+    "count": 10,
+    "pct": 0.07246376811594203
+   },
+   "90%": {
+    "count": 9,
+    "pct": 0.06521739130434782
+   },
+   "95%": {
+    "count": 0,
+    "pct": 0.0
+   }
+  },
+  "exit_threshold": 0.9,
+  "exit_signals": 13,
+  "exit_signal_count_tranches": 13,
+  "failed_revalidations": 5,
+  "executed_exits": 8,
+  "avg_remaining_days_at_max": 87.95652173913044,
+  "avg_vix_at_max": 35.749347826086954,
+  "avg_spx_return_at_max": -0.10701032878004782,
+  "avg_days_from_short_to_max": 27.666666666666668,
+  "verification": {
+   "n": 300,
+   "max_abs_diff": 0.0,
+   "avg_utilization": 0.1036507021979383,
+   "avg_trade_pnl_as_pct_of_max_payoff": -0.01947468775022005
+  }
+ }
+}

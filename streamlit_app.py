@@ -2288,6 +2288,12 @@ def tab_scenario():
     render_scenario_results(data)
 
 
+def tab_put_spread_overlay():
+    from helpers.put_spread_overlay.ui import render_overlay_tab
+
+    render_overlay_tab()
+
+
 # Main app layout
 def _page(func, title: str, url_path: str, default: bool = False, needs_portfolios: bool = True):
     def run():
@@ -2314,6 +2320,7 @@ pages = {
         _page(tab_portfolio_analysis, "Portfolio analysis", "portfolio-analysis", needs_portfolios=False),
         _page(tab_attribution, "Attribution", "attribution", needs_portfolios=False),
         _page(tab_scenario, "Scenario analysis", "scenario", needs_portfolios=False),
+        _page(tab_put_spread_overlay, "Put spread overlay", "put-spread-overlay", needs_portfolios=False),
     ],
 }
 page = st.navigation(pages, position="top")
