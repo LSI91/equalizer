@@ -2,19 +2,23 @@
 
 ## What it does
 
-Adds an optional SPX put / put-spread hedge on top of an existing portfolio historical analysis and shows
-how it would have changed NAV, drawdowns, costs and financing. The original analysis is never changed.
+Adds an optional SPX put / put-spread hedge to a portfolio or an SPX or NDX index NAV and shows how it
+would have changed NAV, drawdowns, costs and financing. The original analysis is never changed.
 Results are **synthetic** (Black-76 on historical Bloomberg implied-volatility surfaces), not listed-option fills.
 
 ## Steps
 
-1. **Portfolio.** Run *Analytics → Pre-trade check* with a long history (the overlay needs SPX surfaces, available from
-   2005), or upload a CSV with `date,nav[,external_flow]`. Then open **Analytics → Put spread overlay** (not the Equalizer *Overlay book* page), choose the
-   current or post-trade portfolio and confirm the initial NAV.
+1. **Overlay target.** Open **Analytics → Put spread overlay** (not the Equalizer *Overlay book* page).
+   For **Portfolio**, use the current or post-trade portfolio from *Analytics → Pre-trade check*, or upload
+   a CSV with `date,nav[,external_flow]`. For **SPX** or **NDX**, enter a starting NAV; no portfolio analysis
+   or upload is needed. The index NAV tracks price returns (excluding dividends), converted from USD to the
+   selected base currency. Gross equity exposure is 100% of index NAV. The hedge still uses SPX options
+   and VIX, including when NDX is selected.
 2. **Configuration.** Edit the parameters in the form and press **Apply configuration**. Invalid settings are
    listed and are never adjusted automatically; the backtest stays disabled until they are fixed. Turn on
    *Enable put spread overlay*. Save configurations by name to reuse them.
-3. **Market data.** Choose the period and base currency. *Cache completeness* shows what is already stored.
+3. **Market data.** Choose the period (SPX surface history starts in 2005) and base currency.
+   *Cache completeness* shows what is already stored, including the additional NDX closes when NDX is selected.
    Press **Download / update from Bloomberg** (Terminal must be logged in) to fill missing ranges; tick
    *Force refresh* to re-download. This is the only step that contacts Bloomberg.
 4. **Run.** Choose benchmarks and press **Run backtest**. Changing parameters and re-running uses the local cache.

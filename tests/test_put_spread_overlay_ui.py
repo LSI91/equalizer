@@ -106,12 +106,11 @@ class OverlayUITest(unittest.TestCase):
         self.assertFalse(at.exception, [e.value for e in at.exception])
         self.assertEqual(config_hash(at.session_state["pso_cfg"]), config_hash(StrategyConfig.legacy_v1()))
 
-    def test_run_button_end_to_end_from_cache(self):
-        """Populate a temporary cache from fixtures, then run through the GUI (offline, no Bloomberg)."""
+    def _populated_cache(self, filename):
         from helpers.put_spread_overlay.market_data import IV_MONEYNESS_LEVELS, IV_TENORS_DAYS, fwd_key, iv_key
 
         md = self.md
-        cache = MarketDataCache(os.path.join(self.tmp.name, "e2e.db"))
+        cache = MarketDataCache(os.path.join(self.tmp.name, filename))
         d0, d1 = md.calendar[0].date(), md.calendar[-1].date()
 
         def put(key, s):
@@ -127,6 +126,13 @@ class OverlayUITest(unittest.TestCase):
             put(fwd_key(t), md.forwards[t])
             for lvl in IV_MONEYNESS_LEVELS:
                 put(iv_key(t, lvl), md.iv[t][lvl / 100.0] * 100.0)
+        return cache
+
+    def test_run_button_end_to_end_from_cache(self):
+        """Populate a temporary cache from fixtures, then run through the GUI (offline, no Bloomberg)."""
+        md = self.md
+        d1 = md.calendar[-1].date()
+        cache = self._populated_cache("e2e.db")
         cr = pd.Series(0.0, index=md.calendar)
         pt = {"current": {"metrics": {"cumulative_returns": cr}, "positions": None}, "new": {"status": "no_trades"}}
         with mock.patch.object(ui, "_cache", lambda: cache), \
@@ -147,6 +153,53 @@ class OverlayUITest(unittest.TestCase):
         obs = at.session_state["pso_diag_obs"]
         self.assertGreater(len(obs), 0)
         self.assertIn("available_recovery", obs.columns)
+
+    def test_index_targets_use_cached_price_returns_without_portfolio(self):
+        md = self.md
+        d0, d1 = md.calendar[[0, -1]].date
+        cache = self._populated_cache("indices.db")
+        ndx = pd.Series(np.linspace(10000.0, 13000.0, len(md.calendar)), index=md.calendar)
+        fx = pd.Series(np.linspace(0.9, 0.8, len(md.calendar)), index=md.calendar)
+        cache.store("FX_USDCHF", d0, d1, dict(zip(md.calendar.date, fx)), ok=True, replace=True)
+        cfg = self.cfg.with_updates({"accumulation.sizing_basis": "gross_equity_exposure"})
+
+        def cached_series(at):
+            return next(el.value["series_key"].values for el in at.dataframe if "missing_ranges" in el.value)
+
+        with mock.patch.object(ui, "_cache", lambda: cache), \
+                mock.patch.object(ui, "last_completed_session", lambda: d1), \
+                mock.patch.object(ui.bbg, "historical") as fetch:
+            at = self._at(pso_cfg=cfg).run()
+            at.segmented_control(key="pso_target").set_value("SPX").run()
+            at.date_input(key="pso_start").set_value(d0)
+            at.selectbox(key="pso_ccy").set_value("USD")
+            at.number_input(key="pso_nav0_index").set_value(10_000_000.0)
+            at.button(key="pso_run").click().run()
+            self.assertFalse(at.exception, [e.value for e in at.exception])
+            out = at.session_state["pso_result"]
+            self.assertEqual(out["pf"].description, "SPX price index")
+            np.testing.assert_allclose(out["res"].daily["original_nav"], md.spot / md.spot.iloc[0] * 1e7)
+            self.assertNotIn("NDX_SPOT", cached_series(at))
+
+            at.segmented_control(key="pso_target").set_value("NDX").run()
+            self.assertTrue(any("previous overlay target" in i.value for i in at.info))
+            self.assertIn("NDX_SPOT", cached_series(at))
+            at.selectbox(key="pso_ccy").set_value("CHF")
+            at.button(key="pso_run").click().run()
+            self.assertTrue(any("Missing or invalid cached NDX closes" in e.value for e in at.error))
+            self.assertEqual(at.session_state["pso_result"]["index"], "SPX")
+
+            cache.store("NDX_SPOT", d0, d1, dict(zip(md.calendar.date, ndx)), ok=True)
+            at.button(key="pso_run").click().run()
+            self.assertFalse(at.exception, [e.value for e in at.exception])
+            out = at.session_state["pso_result"]
+            self.assertEqual(out["pf"].description, "NDX price index")
+            expected = ndx * fx / (ndx.iloc[0] * fx.iloc[0]) * 1e7
+            np.testing.assert_allclose(out["res"].daily["original_nav"], expected)
+            np.testing.assert_allclose(out["res"].daily["sizing_basis"], expected)
+            np.testing.assert_allclose(out["res"].daily["spot"], md.spot)
+            self.assertGreater(len(out["res"].ledger), 0)
+            fetch.assert_not_called()
 
     def test_csv_upload_source_builds_inputs(self):
         dates = pd.bdate_range("2021-01-04", periods=5)

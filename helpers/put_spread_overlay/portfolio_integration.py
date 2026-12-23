@@ -63,7 +63,8 @@ def point_in_time_beta(port_returns: pd.Series, spx: pd.Series, window: int = 25
 def build_portfolio_inputs(cumulative_returns: pd.Series, initial_nav: float, sizing_basis: str,
                            positions: pd.DataFrame | None = None, spx: pd.Series | None = None,
                            beta_window: int = 252, beta_min_obs: int = 126,
-                           external_flows: pd.Series | None = None, description: str = "") -> tuple[PortfolioInputs | None, str]:
+                           external_flows: pd.Series | None = None, description: str = "",
+                           *, fully_invested_in_equity: bool = False) -> tuple[PortfolioInputs | None, str]:
     """Return (inputs, message). ``inputs`` is None if the sizing basis is unavailable (never substituted)."""
     if initial_nav is None or not np.isfinite(initial_nav) or initial_nav <= 0:
         return None, "initial NAV must be positive"
@@ -79,7 +80,7 @@ def build_portfolio_inputs(cumulative_returns: pd.Series, initial_nav: float, si
     if sizing_basis == "portfolio_nav":
         basis = nav
     elif sizing_basis == "gross_equity_exposure":
-        w, m = equity_weight(positions)
+        w, m = ((1.0, "100% equity exposure (index)") if fully_invested_in_equity else equity_weight(positions))
         if w is None:
             return None, f"gross equity exposure unavailable: {m}"
         if w <= 0:
@@ -99,3 +100,18 @@ def build_portfolio_inputs(cumulative_returns: pd.Series, initial_nav: float, si
         return None, f"unknown sizing basis {sizing_basis}"
     return PortfolioInputs(nav=nav, sizing_basis=basis.rename("sizing_basis"), sizing_basis_name=sizing_basis,
                            external_flows=external_flows, equity_beta=beta, description=description), msg
+
+
+def index_cumulative_returns(index: str, closes: pd.Series, fx: pd.Series) -> pd.Series:
+    """Rebase USD price-index closes to the first session in the selected base currency."""
+    if closes.empty:
+        raise ValueError(f"No trading sessions available to build the {index} NAV for the selected dates.")
+    for label, series in ((f"{index} closes", closes), ("USD/base currency FX rates", fx)):
+        invalid = ~np.isfinite(series) | (series <= 0)
+        if invalid.any():
+            first = series.index[invalid][0].date()
+            raise ValueError(f"Missing or invalid cached {label} on {invalid.sum()} trading session(s), "
+                             f"starting {first}. Use Download / update from Bloomberg (Force refresh if needed), "
+                             "or choose a date range with complete data.")
+    values = closes * fx
+    return values / values.iloc[0] - 1.0

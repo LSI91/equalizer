@@ -1,8 +1,8 @@
 """Streamlit GUI for the Dynamic Put Spread Portfolio Overlay.
 
 Entry point: ``render_overlay_tab()``. The page reuses the portfolio historical
-analysis produced by the Pre-trade check page (``st.session_state["pre_trade_portfolio_data"]``)
-or a user-supplied NAV CSV. Bloomberg is only contacted when the user presses
+analysis produced by the Pre-trade check page (``st.session_state["pre_trade_portfolio_data"]``),
+a user-supplied NAV CSV, or cached SPX/NDX price-index closes. Bloomberg is only contacted when the user presses
 the explicit "Download / update" button; backtests read the local cache only,
 so parameter changes never trigger Bloomberg requests.
 """
@@ -31,14 +31,15 @@ from .config import (
 )
 from .engine import config_hash, run_backtest
 from .market_data import (
-    CASH_RATE_TICKERS, EARLIEST_SURFACE_DATE, MarketDataCache, cache_completeness,
+    CASH_RATE_TICKERS, EARLIEST_SURFACE_DATE, MarketDataCache, SeriesSpec, cache_completeness,
     last_completed_session, load_market_data, series_catalog, update_cache,
 )
-from .portfolio_integration import build_portfolio_inputs
+from .portfolio_integration import build_portfolio_inputs, index_cumulative_returns
 from .pricing import SurfacePricingEngine
 
 K = "pso_"  # session-state key prefix
 BASE_CURRENCIES = ("CHF", "USD", "EUR", "GBP")
+NDX_REFERENCE = SeriesSpec("NDX_SPOT", "NDX Index", "PX_LAST", (), "index points", "reference")
 SIZING_LABELS = {
     "portfolio_nav": "Portfolio NAV",
     "gross_equity_exposure": "Gross equity exposure",
@@ -118,8 +119,14 @@ def _jsonable(o):
 
 # ----------------------------------------------------------------------
 # 1. portfolio source
-def _portfolio_source() -> dict | None:
-    st.subheader("1 · Portfolio")
+def _portfolio_source(index: str | None) -> dict | None:
+    if index:
+        st.caption("The index NAV tracks price returns (excluding dividends), converted to the chosen base currency. "
+                   "The overlay still uses SPX options and VIX.")
+        nav0 = st.number_input("Initial index NAV (base currency)", min_value=1.0, value=100_000_000.0,
+                               step=1_000_000.0, format="%.0f", key=K + "nav0_index")
+        return {"index": index, "initial_nav": nav0, "positions": None, "flows": None,
+                "description": f"{index} price index"}
     options = ["Pre-trade check analysis", "Upload NAV CSV"]
     src = st.radio("Portfolio source", options, horizontal=True, key=K + "src")
     if src == options[0]:
@@ -455,8 +462,9 @@ def _bump_form():
 def _market_data_panel(cfg: StrategyConfig, pf_src: dict | None) -> tuple[dt.date, dt.date, str]:
     st.subheader("3 · Market data (Bloomberg cache)")
     cache = _cache()
-    lo = max(pf_src["start"], EARLIEST_SURFACE_DATE) if pf_src else EARLIEST_SURFACE_DATE
-    hi = min(pf_src["end"], last_completed_session()) if pf_src else last_completed_session()
+    src = pf_src or {}
+    lo = max(src.get("start", EARLIEST_SURFACE_DATE), EARLIEST_SURFACE_DATE)
+    hi = min(src.get("end", last_completed_session()), last_completed_session())
     if lo > hi:
         st.error("The portfolio history ends before the first available SPX surface date "
                  f"({EARLIEST_SURFACE_DATE}).")
@@ -465,8 +473,10 @@ def _market_data_panel(cfg: StrategyConfig, pf_src: dict | None) -> tuple[dt.dat
     start = c1.date_input("Backtest start", value=lo, min_value=EARLIEST_SURFACE_DATE, max_value=hi, key=K + "start")
     end = c2.date_input("Backtest end", value=hi, min_value=EARLIEST_SURFACE_DATE, max_value=last_completed_session(),
                         key=K + "end")
-    ccy = c3.selectbox("Portfolio base currency", BASE_CURRENCIES, key=K + "ccy")
+    ccy = c3.selectbox("Base currency", BASE_CURRENCIES, key=K + "ccy")
     specs = series_catalog(ccy, cfg.underlying, cfg.signal_index, CASH_RATE_TICKERS.get(ccy))
+    if src.get("index") == "NDX":
+        specs.append(NDX_REFERENCE)
     comp = cache_completeness(cache, specs, start, end)
     n_full = int(comp["fully_requested"].sum())
     with st.container(horizontal=True):
@@ -520,7 +530,12 @@ def _run_panel(cfg: StrategyConfig, pf_src: dict | None, start, end, ccy):
     if not valid:
         reasons.append("the configuration is invalid")
     if pf_src is None:
-        reasons.append("no portfolio is selected")
+        reasons.append("no portfolio history is selected")
+    index = (pf_src or {}).get("index")
+    if index and cfg.underlying != "SPX Index":
+        reasons.append("index NAV runs require SPX Index as the hedge underlying")
+    if start > end:
+        reasons.append("the start date is after the end date")
     if reasons:
         st.info("Backtest unavailable: " + "; ".join(reasons) + ".")
     if not st.button("Run backtest", type="primary", disabled=bool(reasons), key=K + "run"):
@@ -528,14 +543,23 @@ def _run_panel(cfg: StrategyConfig, pf_src: dict | None, start, end, ccy):
     try:
         with st.spinner("Loading cached market data…"):
             md = _market_data(cfg, start, end, ccy)
+            if index:
+                closes = md.spot
+                if index == "NDX":
+                    key = NDX_REFERENCE.key
+                    closes = _cache().read([key], start, end)[key].reindex(md.calendar)
+                cr = index_cumulative_returns(index, closes, md.fx)
+            else:
+                cr = pf_src["cumulative_returns"]
     except ValueError as exc:
         st.error(f"{exc}")
         return
-    pf, msg = build_portfolio_inputs(pf_src["cumulative_returns"], pf_src["initial_nav"], cfg.accumulation.sizing_basis,
+    pf, msg = build_portfolio_inputs(cr, pf_src["initial_nav"], cfg.accumulation.sizing_basis,
                                      positions=pf_src["positions"], spx=md.spot,
                                      beta_window=cfg.analysis.beta_window_days,
                                      beta_min_obs=cfg.analysis.beta_min_observations,
-                                     external_flows=pf_src["flows"], description=pf_src["description"])
+                                     external_flows=pf_src["flows"], description=pf_src["description"],
+                                     fully_invested_in_equity=index is not None)
     if pf is None:
         st.error(f"Sizing basis **{SIZING_LABELS[cfg.accumulation.sizing_basis]}** unavailable: {msg}. "
                  "Choose another sizing basis explicitly; no substitution is made.")
@@ -551,7 +575,7 @@ def _run_panel(cfg: StrategyConfig, pf_src: dict | None, start, end, ccy):
                                  progress=lambda i, n, k: bar.progress(min(1.0, (i + 1) / max(n, 1)), text=f"Benchmark {k}"))
     bar.empty()
     _set("result", {"res": res, "bench": benches, "sizing_msg": msg, "md_diag": md.diagnostics,
-                    "hash": config_hash(cfg), "pf": pf, "md_key": (start, end, ccy), "pricer": pricer})
+                    "hash": config_hash(cfg), "pf": pf, "md_key": (start, end, ccy), "pricer": pricer, "index": index})
     _set("diag_obs", None)
 
 
@@ -995,15 +1019,21 @@ def _isfloat(tok: str) -> bool:
 # ----------------------------------------------------------------------
 def render_overlay_tab() -> None:
     st.header("Dynamic Put Spread Overlay")
-    st.caption("Optional SPX put spread overlay on top of the portfolio historical analysis: monthly long put "
+    st.caption("Optional SPX put spread overlay on a portfolio or an index NAV: monthly long put "
                "accumulation in low-VIX regimes, regime-based short put monetisation with optimised strikes, "
                "separate base-currency cash account. The original portfolio backtest is never modified.")
-    pf_src = _portfolio_source()
+    st.subheader("1 · Overlay target")
+    target = st.segmented_control("Overlay target", ["Portfolio", "SPX", "NDX"], default="Portfolio",
+                                  required=True, key=K + "target", label_visibility="collapsed")
+    index = None if target == "Portfolio" else target
+    pf_src = _portfolio_source(index)
     cfg = _config_form()
     start, end, ccy = _market_data_panel(cfg, pf_src)
     _run_panel(cfg, pf_src, start, end, ccy)
     out = _ss("result")
     if out is not None:
+        if out.get("index") != index:
+            st.info("The displayed results are for the previous overlay target. Press **Run backtest** to refresh.")
         if out["hash"] != config_hash(cfg):
             st.info("The configuration changed since the displayed results were computed. Press **Run backtest** "
                     "to refresh.")
