@@ -1,0 +1,346 @@
+{
+ "A0_v1_legacy": {
+  "by_category": [
+   {
+    "purchase_category": "OPPORTUNISTIC_MONTHLY_ACCUMULATION",
+    "count": 156,
+    "premium_base": 40390550.824442625,
+    "avg_entry_vix": 13.788653846153847,
+    "structural_notional": 0.0,
+    "opportunistic_notional": 2393611525.134902
+   }
+  ],
+  "by_trigger": {
+   "none (opportunistic only)": 156
+  },
+  "n_vix_bypass_purchases": 0,
+  "premium_vix_bypass_base": 0.0,
+  "n_risk_limited_purchases": 0,
+  "risk_limits_binding": {},
+  "days_below_minimum": 1842,
+  "avg_deficit_pct_basis_when_below": 0.11695644847812099,
+  "max_deficit_pct_basis": 0.15,
+  "longest_breach_days": 638,
+  "undercoverage_causes": {
+   "LEGACY_VIX_RESTRICTION": 1770,
+   "LEGACY_MONTHLY_RESTRICTION": 45,
+   "PENDING_EXECUTION": 27
+  },
+  "max_gross_long_coverage": 0.5866392538958911,
+  "min_effective_coverage": 0.0,
+  "avg_effective_coverage": 0.2551549722573684,
+  "max_cash_deficit_base": 35772782.360581905,
+  "max_cash_deficit_pct_nav": 0.12236244042263399,
+  "ramp_end_date": "2005-01-04",
+  "min_effective_coverage_after_ramp": 0.0,
+  "days_materially_below_minimum": 1841,
+  "longest_material_breach_days": 638,
+  "max_deficit_pct_basis_after_ramp": 0.15,
+  "material_undercoverage_causes": {
+   "LEGACY_VIX_RESTRICTION": 1770,
+   "LEGACY_MONTHLY_RESTRICTION": 45,
+   "PENDING_EXECUTION": 26
+  },
+  "holding_blocked_days": 0,
+  "regime_event_blocked_days": 0,
+  "hurdle_blocked_days": 0,
+  "tranches_blocked_by_holding": 0,
+  "tranches_blocked_by_regime_event": 0,
+  "tranches_blocked_by_hurdle": 0,
+  "short_signal_blocked_events": {},
+  "n_replenish_after_monetization": 0,
+  "n_monetization_cycles": 0,
+  "max_cycle_chain": 0
+ },
+ "A4_mand_H20": {
+  "by_category": [
+   {
+    "purchase_category": "COMBINED_ACCUMULATION",
+    "count": 12,
+    "premium_base": 4420277.008568145,
+    "avg_entry_vix": 15.173333333333332,
+    "structural_notional": 9733362.001571832,
+    "opportunistic_notional": 207661467.38741916
+   },
+   {
+    "purchase_category": "OPPORTUNISTIC_MONTHLY_ACCUMULATION",
+    "count": 144,
+    "premium_base": 34582217.72979699,
+    "avg_entry_vix": 13.691180555555555,
+    "structural_notional": 0.0,
+    "opportunistic_notional": 2102470228.4107337
+   },
+   {
+    "purchase_category": "STRUCTURAL_REPLENISHMENT",
+    "count": 173,
+    "premium_base": 16691668.569386875,
+    "avg_entry_vix": 26.026416184971097,
+    "structural_notional": 469818188.03722036,
+    "opportunistic_notional": 0.0
+   }
+  ],
+  "by_trigger": {
+   "none (opportunistic only)": 144,
+   "expiry": 104,
+   "nav_fx_drift": 46,
+   "short_monetization": 30,
+   "early_exit": 4,
+   "initial": 1
+  },
+  "n_vix_bypass_purchases": 172,
+  "premium_vix_bypass_base": 16554901.336803231,
+  "n_risk_limited_purchases": 0,
+  "risk_limits_binding": {},
+  "days_below_minimum": 865,
+  "avg_deficit_pct_basis_when_below": 0.002858786173649147,
+  "max_deficit_pct_basis": 0.15,
+  "longest_breach_days": 19,
+  "undercoverage_causes": {
+   "ROUNDING": 691,
+   "PENDING_EXECUTION": 174
+  },
+  "max_gross_long_coverage": 0.5866392538958911,
+  "min_effective_coverage": 0.0,
+  "avg_effective_coverage": 0.30161689323270807,
+  "max_cash_deficit_base": 42240485.81773302,
+  "max_cash_deficit_pct_nav": 0.1263189260112422,
+  "ramp_end_date": "2005-01-04",
+  "min_effective_coverage_after_ramp": 0.11306129439176263,
+  "days_materially_below_minimum": 173,
+  "longest_material_breach_days": 1,
+  "max_deficit_pct_basis_after_ramp": 0.03693870560823737,
+  "material_undercoverage_causes": {
+   "PENDING_EXECUTION": 173
+  },
+  "holding_blocked_days": 1345,
+  "regime_event_blocked_days": 0,
+  "hurdle_blocked_days": 0,
+  "tranches_blocked_by_holding": 116,
+  "tranches_blocked_by_regime_event": 0,
+  "tranches_blocked_by_hurdle": 0,
+  "short_signal_blocked_events": {
+   "minimum long holding period (20 trading days)": 116
+  },
+  "n_replenish_after_monetization": 30,
+  "n_monetization_cycles": 16,
+  "max_cycle_chain": 2
+ },
+ "A1_mand_H0": {
+  "by_category": [
+   {
+    "purchase_category": "COMBINED_ACCUMULATION",
+    "count": 12,
+    "premium_base": 4420277.008568145,
+    "avg_entry_vix": 15.173333333333332,
+    "structural_notional": 10138568.174420858,
+    "opportunistic_notional": 207256261.21457013
+   },
+   {
+    "purchase_category": "OPPORTUNISTIC_MONTHLY_ACCUMULATION",
+    "count": 144,
+    "premium_base": 34582524.14155619,
+    "avg_entry_vix": 13.691180555555555,
+    "structural_notional": 0.0,
+    "opportunistic_notional": 2102471589.4550178
+   },
+   {
+    "purchase_category": "STRUCTURAL_REPLENISHMENT",
+    "count": 172,
+    "premium_base": 18489526.567849867,
+    "avg_entry_vix": 26.385581395348837,
+    "structural_notional": 512495444.82800245,
+    "opportunistic_notional": 0.0
+   }
+  ],
+  "by_trigger": {
+   "none (opportunistic only)": 144,
+   "expiry": 100,
+   "nav_fx_drift": 40,
+   "short_monetization": 38,
+   "early_exit": 5,
+   "initial": 1
+  },
+  "n_vix_bypass_purchases": 171,
+  "premium_vix_bypass_base": 18352759.335266225,
+  "n_risk_limited_purchases": 0,
+  "risk_limits_binding": {},
+  "days_below_minimum": 872,
+  "avg_deficit_pct_basis_when_below": 0.0031895330210021393,
+  "max_deficit_pct_basis": 0.15,
+  "longest_breach_days": 23,
+  "undercoverage_causes": {
+   "ROUNDING": 696,
+   "PENDING_EXECUTION": 176
+  },
+  "max_gross_long_coverage": 0.5866392538958911,
+  "min_effective_coverage": 0.0,
+  "avg_effective_coverage": 0.29930560559610786,
+  "max_cash_deficit_base": 42159936.93657962,
+  "max_cash_deficit_pct_nav": 0.12601050326701088,
+  "ramp_end_date": "2005-01-04",
+  "min_effective_coverage_after_ramp": 0.10433735549459967,
+  "days_materially_below_minimum": 175,
+  "longest_material_breach_days": 2,
+  "max_deficit_pct_basis_after_ramp": 0.04566264450540033,
+  "material_undercoverage_causes": {
+   "PENDING_EXECUTION": 175
+  },
+  "holding_blocked_days": 0,
+  "regime_event_blocked_days": 0,
+  "hurdle_blocked_days": 0,
+  "tranches_blocked_by_holding": 0,
+  "tranches_blocked_by_regime_event": 0,
+  "tranches_blocked_by_hurdle": 0,
+  "short_signal_blocked_events": {},
+  "n_replenish_after_monetization": 38,
+  "n_monetization_cycles": 27,
+  "max_cycle_chain": 4
+ },
+ "B3_linear20_hurdle": {
+  "by_category": [
+   {
+    "purchase_category": "COMBINED_ACCUMULATION",
+    "count": 12,
+    "premium_base": 4414685.7552642245,
+    "avg_entry_vix": 15.083333333333334,
+    "structural_notional": 10220238.306687802,
+    "opportunistic_notional": 214451011.1226661
+   },
+   {
+    "purchase_category": "OPPORTUNISTIC_MONTHLY_ACCUMULATION",
+    "count": 144,
+    "premium_base": 34683099.53642438,
+    "avg_entry_vix": 13.695833333333333,
+    "structural_notional": 0.0,
+    "opportunistic_notional": 2099996940.303472
+   },
+   {
+    "purchase_category": "STRUCTURAL_REPLENISHMENT",
+    "count": 120,
+    "premium_base": 13967905.972139623,
+    "avg_entry_vix": 25.2985,
+    "structural_notional": 399302286.8840815,
+    "opportunistic_notional": 0.0
+   }
+  ],
+  "by_trigger": {
+   "none (opportunistic only)": 144,
+   "expiry": 86,
+   "nav_fx_drift": 38,
+   "short_monetization": 6,
+   "initial": 1,
+   "early_exit": 1
+  },
+  "n_vix_bypass_purchases": 119,
+  "premium_vix_bypass_base": 13831138.739555983,
+  "n_risk_limited_purchases": 0,
+  "risk_limits_binding": {},
+  "days_below_minimum": 724,
+  "avg_deficit_pct_basis_when_below": 0.002635357604887104,
+  "max_deficit_pct_basis": 0.15,
+  "longest_breach_days": 21,
+  "undercoverage_causes": {
+   "ROUNDING": 613,
+   "PENDING_EXECUTION": 111
+  },
+  "max_gross_long_coverage": 0.5866392538958911,
+  "min_effective_coverage": 0.0,
+  "avg_effective_coverage": 0.31220974540030955,
+  "max_cash_deficit_base": 45622505.15903631,
+  "max_cash_deficit_pct_nav": 0.13731589586093618,
+  "ramp_end_date": "2005-01-04",
+  "min_effective_coverage_after_ramp": 0.1133681868663143,
+  "days_materially_below_minimum": 110,
+  "longest_material_breach_days": 2,
+  "max_deficit_pct_basis_after_ramp": 0.03663181313368569,
+  "material_undercoverage_causes": {
+   "PENDING_EXECUTION": 110
+  },
+  "holding_blocked_days": 844,
+  "regime_event_blocked_days": 0,
+  "hurdle_blocked_days": 1730,
+  "tranches_blocked_by_holding": 81,
+  "tranches_blocked_by_regime_event": 0,
+  "tranches_blocked_by_hurdle": 136,
+  "short_signal_blocked_events": {
+   "HURDLE": 136,
+   "minimum long holding period (20 trading days)": 81
+  },
+  "n_replenish_after_monetization": 6,
+  "n_monetization_cycles": 1,
+  "max_cycle_chain": 1
+ },
+ "B2_linear20_opt": {
+  "by_category": [
+   {
+    "purchase_category": "COMBINED_ACCUMULATION",
+    "count": 12,
+    "premium_base": 4420277.008568145,
+    "avg_entry_vix": 15.173333333333332,
+    "structural_notional": 9826768.394779103,
+    "opportunistic_notional": 207568060.99421188
+   },
+   {
+    "purchase_category": "OPPORTUNISTIC_MONTHLY_ACCUMULATION",
+    "count": 144,
+    "premium_base": 34689719.44895681,
+    "avg_entry_vix": 13.691180555555555,
+    "structural_notional": 0.0,
+    "opportunistic_notional": 2108326939.0238872
+   },
+   {
+    "purchase_category": "STRUCTURAL_REPLENISHMENT",
+    "count": 173,
+    "premium_base": 16430065.533418814,
+    "avg_entry_vix": 26.136127167630057,
+    "structural_notional": 461616716.65352,
+    "opportunistic_notional": 0.0
+   }
+  ],
+  "by_trigger": {
+   "none (opportunistic only)": 144,
+   "expiry": 102,
+   "nav_fx_drift": 48,
+   "short_monetization": 30,
+   "early_exit": 4,
+   "initial": 1
+  },
+  "n_vix_bypass_purchases": 172,
+  "premium_vix_bypass_base": 16293298.300835172,
+  "n_risk_limited_purchases": 0,
+  "risk_limits_binding": {},
+  "days_below_minimum": 876,
+  "avg_deficit_pct_basis_when_below": 0.0029063324068406863,
+  "max_deficit_pct_basis": 0.15,
+  "longest_breach_days": 20,
+  "undercoverage_causes": {
+   "ROUNDING": 706,
+   "PENDING_EXECUTION": 170
+  },
+  "max_gross_long_coverage": 0.5866392538958911,
+  "min_effective_coverage": 0.0,
+  "avg_effective_coverage": 0.30214326779686645,
+  "max_cash_deficit_base": 42369419.618589096,
+  "max_cash_deficit_pct_nav": 0.1272371292873036,
+  "ramp_end_date": "2005-01-04",
+  "min_effective_coverage_after_ramp": 0.11195066232870857,
+  "days_materially_below_minimum": 169,
+  "longest_material_breach_days": 1,
+  "max_deficit_pct_basis_after_ramp": 0.03804933767129144,
+  "material_undercoverage_causes": {
+   "PENDING_EXECUTION": 169
+  },
+  "holding_blocked_days": 1365,
+  "regime_event_blocked_days": 0,
+  "hurdle_blocked_days": 0,
+  "tranches_blocked_by_holding": 117,
+  "tranches_blocked_by_regime_event": 0,
+  "tranches_blocked_by_hurdle": 0,
+  "short_signal_blocked_events": {
+   "minimum long holding period (20 trading days)": 117
+  },
+  "n_replenish_after_monetization": 30,
+  "n_monetization_cycles": 16,
+  "max_cycle_chain": 2
+ }
+}

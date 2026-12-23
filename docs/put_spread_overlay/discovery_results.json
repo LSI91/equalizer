@@ -1,0 +1,5259 @@
+{
+ "run_at": "2026-12-22T18:10:17",
+ "start": "2004-01-01",
+ "end": "2026-12-21",
+ "base_currency": "CHF",
+ "bloomberg_available": true,
+ "field_search": {
+  "implied volatility moneyness": [
+   {
+    "id": "VL361",
+    "mnemonic": "IVOL_MONEYNESS",
+    "description": "Implied Volatility by Moneyness"
+   },
+   {
+    "id": "RK074",
+    "mnemonic": "HIST_CALL_IMP_VOL",
+    "description": "Hist. Call Implied Volatility"
+   },
+   {
+    "id": "VL354",
+    "mnemonic": "VOL_MEAN",
+    "description": "Mean Implied Volatility"
+   },
+   {
+    "id": "RK075",
+    "mnemonic": "HIST_PUT_IMP_VOL",
+    "description": "Hist. Put Implied Volatility"
+   },
+   {
+    "id": "RK601",
+    "mnemonic": "IVOL_SURFACE_DELTA",
+    "description": "Market Implied Volatility Surface by Delta"
+   },
+   {
+    "id": "RK293",
+    "mnemonic": "3MO_CALL_IMP_VOL",
+    "description": "3 Month Call Implied Volatility"
+   },
+   {
+    "id": "RK497",
+    "mnemonic": "IMPLIED_VOLATILITY_SURFACE",
+    "description": "Implied Volatility Surface"
+   },
+   {
+    "id": "VL352",
+    "mnemonic": "VOL_STDDEV",
+    "description": "Standard Deviation of Implied Volatility"
+   },
+   {
+    "id": "RK324",
+    "mnemonic": "CALL_IMP_VOL_30D",
+    "description": "30 Day Call Implied Volatility"
+   },
+   {
+    "id": "RK294",
+    "mnemonic": "6MO_CALL_IMP_VOL",
+    "description": "6 Month Call Implied Volatility"
+   },
+   {
+    "id": "VL158",
+    "mnemonic": "3MTH_IMPVOL_100.0%MNY_DF",
+    "description": "3 Month 100% Moneyness Implied Volatility"
+   },
+   {
+    "id": "RK298",
+    "mnemonic": "3MO_PUT_IMP_VOL",
+    "description": "3 Month Put Implied Volatility"
+   },
+   {
+    "id": "RK327",
+    "mnemonic": "PUT_IMP_VOL_30D",
+    "description": "30 Day Put Implied Volatility"
+   },
+   {
+    "id": "RK323",
+    "mnemonic": "CALL_IMP_VOL_10D",
+    "description": "10 Day Call Implied Volatility"
+   },
+   {
+    "id": "RK299",
+    "mnemonic": "6MO_PUT_IMP_VOL",
+    "description": "6 Month Put Implied Volatility"
+   },
+   {
+    "id": "RK325",
+    "mnemonic": "CALL_IMP_VOL_60D",
+    "description": "60 Day Call Implied Volatility"
+   },
+   {
+    "id": "VL172",
+    "mnemonic": "12MTH_IMPVOL_100.0%MNY_DF",
+    "description": "1 Year 100% Moneyness Implied Volatility"
+   },
+   {
+    "id": "VL161",
+    "mnemonic": "3MTH_IMPVOL_90.0%MNY_DF",
+    "description": "3 Month 90% Moneyness Implied Volatility"
+   },
+   {
+    "id": "RK326",
+    "mnemonic": "PUT_IMP_VOL_10D",
+    "description": "10 Day Put Implied Volatility"
+   },
+   {
+    "id": "VL155",
+    "mnemonic": "3MTH_IMPVOL_110.0%MNY_DF",
+    "description": "3 Month 110% Moneyness Implied Volatility"
+   },
+   {
+    "id": "RK328",
+    "mnemonic": "PUT_IMP_VOL_60D",
+    "description": "60 Day Put Implied Volatility"
+   },
+   {
+    "id": "VL355",
+    "mnemonic": "VOL_OFF_AVG",
+    "description": "Difference Betw Last and Mean Implied Volatility"
+   },
+   {
+    "id": "RK608",
+    "mnemonic": "IVOL_SURFACE_MONEYNESS",
+    "description": "Market Implied Volatility Surface by Moneyness"
+   },
+   {
+    "id": "RK295",
+    "mnemonic": "12MO_CALL_IMP_VOL",
+    "description": "12 Month Call Implied Volatility"
+   },
+   {
+    "id": "RK297",
+    "mnemonic": "24MO_CALL_IMP_VOL",
+    "description": "24 Month Call Implied Volatility"
+   },
+   {
+    "id": "VL187",
+    "mnemonic": "24MTH_IMPVOL_97.5%MNY_DF",
+    "description": "24 Month IVOL at 97.5% Moneyness LIVE"
+   },
+   {
+    "id": "VL200",
+    "mnemonic": "30DAY_IMPVOL_100.0%MNY_VG",
+    "description": "30 Day IVOL at 100.0% Moneyness VG Model"
+   }
+  ],
+  "IVOL moneyness": [
+   {
+    "id": "VL361",
+    "mnemonic": "IVOL_MONEYNESS",
+    "description": "Implied Volatility by Moneyness"
+   },
+   {
+    "id": "RK608",
+    "mnemonic": "IVOL_SURFACE_MONEYNESS",
+    "description": "Market Implied Volatility Surface by Moneyness"
+   },
+   {
+    "id": "RK601",
+    "mnemonic": "IVOL_SURFACE_DELTA",
+    "description": "Market Implied Volatility Surface by Delta"
+   },
+   {
+    "id": "VL137",
+    "mnemonic": "30DAY_IMPVOL_100.0%MNY_DF",
+    "description": "30 Day IVOL at 100.0% Moneyness LIVE"
+   },
+   {
+    "id": "VL311",
+    "mnemonic": "6MTH_IMPVOL_80%MNY_DF",
+    "description": "6 Month IVOL at 80% Moneyness LIVE"
+   },
+   {
+    "id": "VL165",
+    "mnemonic": "6MTH_IMPVOL_100.0%MNY_DF",
+    "description": "6 Month IVOL at 100.0% Moneyness LIVE"
+   },
+   {
+    "id": "VL158",
+    "mnemonic": "3MTH_IMPVOL_100.0%MNY_DF",
+    "description": "3 Month 100% Moneyness Implied Volatility"
+   },
+   {
+    "id": "VL163",
+    "mnemonic": "6MTH_IMPVOL_105.0%MNY_DF",
+    "description": "6 Month IVOL at 105.0% Moneyness LIVE"
+   },
+   {
+    "id": "VL130",
+    "mnemonic": "1ST_MTH_IMPVOL_100.0%MNY_DF",
+    "description": "1st Month IVOL at 100.0% Moneyness LIVE"
+   },
+   {
+    "id": "VL162",
+    "mnemonic": "6MTH_IMPVOL_110.0%MNY_DF",
+    "description": "6 Month IVOL at 110.0% Moneyness LIVE"
+   },
+   {
+    "id": "VL168",
+    "mnemonic": "6MTH_IMPVOL_90.0%MNY_DF",
+    "description": "6 Month IVOL at 90.0% Moneyness LIVE"
+   },
+   {
+    "id": "VL312",
+    "mnemonic": "6MTH_IMPVOL_120%MNY_DF",
+    "description": "6 Month IVOL at 120% Moneyness LIVE"
+   },
+   {
+    "id": "VL186",
+    "mnemonic": "24MTH_IMPVOL_100.0%MNY_DF",
+    "description": "24 Month IVOL at 100.0% Moneyness LIVE"
+   },
+   {
+    "id": "VL156",
+    "mnemonic": "3MTH_IMPVOL_105.0%MNY_DF",
+    "description": "3 Month IVOL at 105.0% Moneyness LIVE"
+   },
+   {
+    "id": "VL160",
+    "mnemonic": "3MTH_IMPVOL_95.0%MNY_DF",
+    "description": "3 Month IVOL at 95.0% Moneyness LIVE"
+   },
+   {
+    "id": "VL179",
+    "mnemonic": "18MTH_IMPVOL_100.0%MNY_DF",
+    "description": "18 Month IVOL at 100.0% Moneyness LIVE"
+   },
+   {
+    "id": "VL363",
+    "mnemonic": "IVOL_MONEYNESS_LEVEL",
+    "description": "Implied Volatility Moneyness Level"
+   },
+   {
+    "id": "VL134",
+    "mnemonic": "30DAY_IMPVOL_110.0%MNY_DF",
+    "description": "30 Day IVOL at 110.0% Moneyness LIVE"
+   },
+   {
+    "id": "VL159",
+    "mnemonic": "3MTH_IMPVOL_97.5%MNY_DF",
+    "description": "3 Month IVOL at 97.5% Moneyness LIVE"
+   },
+   {
+    "id": "VL157",
+    "mnemonic": "3MTH_IMPVOL_102.5%MNY_DF",
+    "description": "3 Month IVOL at 102.5% Moneyness LIVE"
+   },
+   {
+    "id": "VL140",
+    "mnemonic": "30DAY_IMPVOL_90.0%MNY_DF",
+    "description": "30 Day IVOL at 90.0% Moneyness LIVE"
+   },
+   {
+    "id": "VL151",
+    "mnemonic": "60DAY_IMPVOL_100.0%MNY_DF",
+    "description": "60 Day IVOL at 100.0% Moneyness LIVE"
+   },
+   {
+    "id": "VL309",
+    "mnemonic": "3MTH_IMPVOL_80%MNY_DF",
+    "description": "3 Month IVOL at 80% Moneyness LIVE"
+   },
+   {
+    "id": "VL310",
+    "mnemonic": "3MTH_IMPVOL_120%MNY_DF",
+    "description": "3 Month IVOL at 120% Moneyness LIVE"
+   },
+   {
+    "id": "VL144",
+    "mnemonic": "2ND_MTH_IMPVOL_100.0%MNY_DF",
+    "description": "2nd Month IVOL at 100.0% Moneyness LIVE"
+   },
+   {
+    "id": "VL353",
+    "mnemonic": "VOL_OFF_AVG_STDDEV",
+    "description": "Volatility off Average Standard Deviation"
+   },
+   {
+    "id": "VL234",
+    "mnemonic": "12MTH_IMPVOL_102.5%MNY_VG",
+    "description": "12 Month IVOL at 102.5% Moneyness VG Model"
+   }
+  ],
+  "implied forward": [
+   {
+    "id": "OP298",
+    "mnemonic": "IMPLIED_FORWARD_PRICE",
+    "description": "Implied Forward Price"
+   },
+   {
+    "id": "Q2941",
+    "mnemonic": "IMPLIED_FORWARD_PRICE_RT",
+    "description": "Implied Forward Price - Realtime"
+   },
+   {
+    "id": "RK446",
+    "mnemonic": "IVOL_IMPLIED_FORWARD",
+    "description": "Implied Volatility Implied Forward"
+   },
+   {
+    "id": "RK615",
+    "mnemonic": "IMPLIED_FWD_PX_ON_LISTED_EXP_DT",
+    "description": "Implied Forward Prices on Listed Expiration Date"
+   },
+   {
+    "id": "RK761",
+    "mnemonic": "END_OF_DAY_IMPLIED_FORWARD_PRICE",
+    "description": "End of Day Implied Forward Price"
+   },
+   {
+    "id": "RK727",
+    "mnemonic": "IMP_FORWARD_PRICE",
+    "description": "Implied Forward Price"
+   },
+   {
+    "id": "VL404",
+    "mnemonic": "IMPLIED_FORWARD",
+    "description": "Implied Forward"
+   },
+   {
+    "id": "FO195",
+    "mnemonic": "SWAP_IMPLIED_FORWARD_RATE",
+    "description": "Swap Implied Forward Rate"
+   },
+   {
+    "id": "FO196",
+    "mnemonic": "PRICE_IMPLIED_FORWARD_RATE",
+    "description": "Price Implied Forward Rate"
+   },
+   {
+    "id": "OP263",
+    "mnemonic": "EOD_IMPLIED_FORWARD_BID",
+    "description": "End of Day Implied Forward Bid"
+   },
+   {
+    "id": "OP264",
+    "mnemonic": "EOD_IMPLIED_FORWARD_ASK",
+    "description": "End of Day Implied Forward Ask"
+   },
+   {
+    "id": "OP265",
+    "mnemonic": "EOD_IMPLIED_FORWARD_MID",
+    "description": "End of Day Implied Forward Mid"
+   },
+   {
+    "id": "OP266",
+    "mnemonic": "EOD_IMPLIED_FORWARD_LAST",
+    "description": "End of Day Implied Forward Last"
+   },
+   {
+    "id": "RK447",
+    "mnemonic": "IVOL_MATURITY",
+    "description": "Implied Volatility Maturity"
+   },
+   {
+    "id": "RK537",
+    "mnemonic": "IVOL_SURFACE_CONVENTION",
+    "description": "Implied Volatility Surface Convention"
+   },
+   {
+    "id": "FX202",
+    "mnemonic": "FX_COST_HEDGE_PCT_MID_PX",
+    "description": "FX Cost to Hedge Percentage MID Price"
+   },
+   {
+    "id": "FX203",
+    "mnemonic": "FX_COST_HEDGE_PCT_BID_PX",
+    "description": "FX Cost to Hedge Percentage BID Price"
+   },
+   {
+    "id": "FX204",
+    "mnemonic": "FX_COST_HEDGE_PCT_ASK_PX",
+    "description": "FX Cost to Hedge Percentage ASK Price"
+   },
+   {
+    "id": "RK603",
+    "mnemonic": "IVOL_TIME_RANGE",
+    "description": "Implied Volatility Time Range"
+   },
+   {
+    "id": "RK758",
+    "mnemonic": "IVOL_SURFACE_SOURCE",
+    "description": "Implied Volatility Surface Source"
+   },
+   {
+    "id": "RK725",
+    "mnemonic": "IVOL_SURFACE_AXIS_TYPE",
+    "description": "Implied Volatility Surface Axis Type"
+   },
+   {
+    "id": "FO194",
+    "mnemonic": "IMPL_PAR_RATE_TO_SELECTED_BOND",
+    "description": "Implied Par Rate To Selected Bond"
+   }
+  ],
+  "IVOL delta": [
+   {
+    "id": "RK445",
+    "mnemonic": "IVOL_DELTA",
+    "description": "Implied Volatility By Delta"
+   },
+   {
+    "id": "RK601",
+    "mnemonic": "IVOL_SURFACE_DELTA",
+    "description": "Market Implied Volatility Surface by Delta"
+   },
+   {
+    "id": "VL349",
+    "mnemonic": "SKEW_DELTA_SPREAD",
+    "description": "Diff Betw Call IVOL & Put IVOL at 25 Delta LIVE"
+   },
+   {
+    "id": "RK935",
+    "mnemonic": "2M_CALL_IMP_VOL_50DELTA_DFLT",
+    "description": "2nd Month Call Imp Vol 50 Delta DFLT"
+   },
+   {
+    "id": "RK910",
+    "mnemonic": "1M_PUT_IMP_VOL_25DELTA_DFLT",
+    "description": "1st Month Put Imp Vol 25 Delta LIVE"
+   },
+   {
+    "id": "RK942",
+    "mnemonic": "2M_PUT_IMP_VOL_50DELTA_DFLT",
+    "description": "2nd Month Put Imp Vol 50 Delta DFLT"
+   },
+   {
+    "id": "RK443",
+    "mnemonic": "IVOL_DELTA_LEVEL",
+    "description": "Implied Volatility Delta Level"
+   },
+   {
+    "id": "RK903",
+    "mnemonic": "1M_CALL_IMP_VOL_25DELTA_DFLT",
+    "description": "1st Month Call Imp Vol 25 Delta LIVE"
+   },
+   {
+    "id": "RK901",
+    "mnemonic": "1M_CALL_IMP_VOL_50DELTA_DFLT",
+    "description": "1st Month Call Imp Vol 50 Delta LIVE"
+   },
+   {
+    "id": "RK937",
+    "mnemonic": "2M_CALL_IMP_VOL_25DELTA_DFLT",
+    "description": "2nd Month Call Imp Vol 25 Delta DFLT"
+   },
+   {
+    "id": "RK726",
+    "mnemonic": "IVOL_SURFACE",
+    "description": "Implied Volatility Surface"
+   },
+   {
+    "id": "RK944",
+    "mnemonic": "2M_PUT_IMP_VOL_25DELTA_DFLT",
+    "description": "2nd Month Put Imp Vol 25 Delta DFLT"
+   },
+   {
+    "id": "RK908",
+    "mnemonic": "1M_PUT_IMP_VOL_50DELTA_DFLT",
+    "description": "1st Month Put Imp Vol 50 Delta LIVE"
+   },
+   {
+    "id": "RK969",
+    "mnemonic": "LEAP_CALL_IMP_VOL_50DELTA_DFLT",
+    "description": "1st Leap Call Imp Vol 50 Delta DFLT"
+   },
+   {
+    "id": "RK911",
+    "mnemonic": "1M_PUT_IMP_VOL_10DELTA_DFLT",
+    "description": "1st Month Put Imp Vol 10 Delta LIVE"
+   },
+   {
+    "id": "RK902",
+    "mnemonic": "1M_CALL_IMP_VOL_40DELTA_DFLT",
+    "description": "1st Month Call Imp Vol 40 Delta LIVE"
+   },
+   {
+    "id": "RK909",
+    "mnemonic": "1M_PUT_IMP_VOL_40DELTA_DFLT",
+    "description": "1st Month Put Imp Vol 40 Delta LIVE"
+   },
+   {
+    "id": "RK943",
+    "mnemonic": "2M_PUT_IMP_VOL_40DELTA_DFLT",
+    "description": "2nd Month Put Imp Vol 40 Delta DFLT"
+   },
+   {
+    "id": "RK938",
+    "mnemonic": "2M_CALL_IMP_VOL_10DELTA_DFLT",
+    "description": "2nd Month Call Imp Vol 10 Delta DFLT"
+   },
+   {
+    "id": "RK904",
+    "mnemonic": "1M_CALL_IMP_VOL_10DELTA_DFLT",
+    "description": "1st Month Call Imp Vol 10 Delta LIVE"
+   },
+   {
+    "id": "RK971",
+    "mnemonic": "LEAP_CALL_IMP_VOL_25DELTA_DFLT",
+    "description": "1st Leap Call Imp Vol 25 Delta DFLT"
+   },
+   {
+    "id": "RK945",
+    "mnemonic": "2M_PUT_IMP_VOL_10DELTA_DFLT",
+    "description": "2nd Month Put Imp Vol 10 Delta DFLT"
+   },
+   {
+    "id": "RK444",
+    "mnemonic": "IVOL_DELTA_PUT_OR_CALL",
+    "description": "Implied Volatility Delta Put or Call"
+   },
+   {
+    "id": "RK936",
+    "mnemonic": "2M_CALL_IMP_VOL_40DELTA_DFLT",
+    "description": "2nd Month Call Imp Vol 40 Delta DFLT"
+   },
+   {
+    "id": "RK978",
+    "mnemonic": "LEAP_PUT_IMP_VOL_25DELTA_DFLT",
+    "description": "1st Leap Put Imp Vol 25 Delta DFLT"
+   }
+  ],
+  "implied dividend": [
+   {
+    "id": "RK728",
+    "mnemonic": "IMPLIED_DIVIDEND",
+    "description": "Implied Dividend"
+   },
+   {
+    "id": "OP066",
+    "mnemonic": "IVOL_MID",
+    "description": "Implied Volatility Mid"
+   },
+   {
+    "id": "OP298",
+    "mnemonic": "IMPLIED_FORWARD_PRICE",
+    "description": "Implied Forward Price"
+   },
+   {
+    "id": "RK615",
+    "mnemonic": "IMPLIED_FWD_PX_ON_LISTED_EXP_DT",
+    "description": "Implied Forward Prices on Listed Expiration Date"
+   },
+   {
+    "id": "Q2941",
+    "mnemonic": "IMPLIED_FORWARD_PRICE_RT",
+    "description": "Implied Forward Price - Realtime"
+   },
+   {
+    "id": "VL403",
+    "mnemonic": "IMPLIED_BORROW",
+    "description": "Implied Borrow"
+   },
+   {
+    "id": "VM006",
+    "mnemonic": "DDM_IMPLIED_GROWTH_RATE",
+    "description": "DDM Implied Growth Rate"
+   },
+   {
+    "id": "OP050",
+    "mnemonic": "IVOL_ASK",
+    "description": "Implied Volatility Using Ask Price"
+   },
+   {
+    "id": "OP049",
+    "mnemonic": "IVOL_BID",
+    "description": "Implied Volatility Using Bid Price"
+   },
+   {
+    "id": "OP299",
+    "mnemonic": "IMPLIED_BORROW_COST",
+    "description": "Implied Borrow Cost"
+   },
+   {
+    "id": "RK601",
+    "mnemonic": "IVOL_SURFACE_DELTA",
+    "description": "Market Implied Volatility Surface by Delta"
+   },
+   {
+    "id": "RK600",
+    "mnemonic": "IVOL_SURFACE_STRIKE",
+    "description": "Market Implied Volatility Surface by Strike"
+   },
+   {
+    "id": "OP131",
+    "mnemonic": "OPT_DIV_YIELD",
+    "description": "Option Underlying Dividend Yield"
+   },
+   {
+    "id": "RK762",
+    "mnemonic": "END_OF_DAY_IMPLIED_DIVIDEND",
+    "description": "End of Day Implied Dividend"
+   },
+   {
+    "id": "RK607",
+    "mnemonic": "IVOL_SURFACE_SIGMA",
+    "description": "Market Implied Volatility Surface by Sigma"
+   },
+   {
+    "id": "RK608",
+    "mnemonic": "IVOL_SURFACE_MONEYNESS",
+    "description": "Market Implied Volatility Surface by Moneyness"
+   },
+   {
+    "id": "RK761",
+    "mnemonic": "END_OF_DAY_IMPLIED_FORWARD_PRICE",
+    "description": "End of Day Implied Forward Price"
+   },
+   {
+    "id": "RK727",
+    "mnemonic": "IMP_FORWARD_PRICE",
+    "description": "Implied Forward Price"
+   },
+   {
+    "id": "DV143",
+    "mnemonic": "BDVD_PR_EX_DATES_AND_OPT_IMP_RNG",
+    "description": "BDVD Projected Ex Dates and Option Implied Range"
+   },
+   {
+    "id": "OP282",
+    "mnemonic": "EOD_IVOL_AND_GREEKS_DVD_YLD_MID",
+    "description": "End of Day IVOL and Greeks Dividend Yield Mid"
+   },
+   {
+    "id": "DV173",
+    "mnemonic": "BDVD_ALL_PROJ_WITH_PAY_DT",
+    "description": "BDVD All Projections With Pay Date"
+   },
+   {
+    "id": "DV146",
+    "mnemonic": "BDVD_ALL_PROJ_WITH_ANNOUNCED",
+    "description": "BDVD All Projections With Announced"
+   },
+   {
+    "id": "DV140",
+    "mnemonic": "BDVD_ALL_PROJECTIONS",
+    "description": "BDVD All Projections"
+   },
+   {
+    "id": "OP212",
+    "mnemonic": "BORROWING_COST_MID",
+    "description": "Borrowing Cost Mid"
+   },
+   {
+    "id": "VL404",
+    "mnemonic": "IMPLIED_FORWARD",
+    "description": "Implied Forward"
+   }
+  ],
+  "dividend yield index": [
+   {
+    "id": "OP131",
+    "mnemonic": "OPT_DIV_YIELD",
+    "description": "Option Underlying Dividend Yield"
+   },
+   {
+    "id": "IN069",
+    "mnemonic": "IDX_EST_DVD_YLD",
+    "description": "Index Est Dividend Yield"
+   },
+   {
+    "id": "IN034",
+    "mnemonic": "MSCI_DVD_YLD",
+    "description": "MSCI Dividend Yield"
+   },
+   {
+    "id": "VM105",
+    "mnemonic": "COUNTRY_RISK_DIVIDEND_YIELD",
+    "description": "Country Risk - Dividend Yield"
+   },
+   {
+    "id": "IN127",
+    "mnemonic": "EST_DVD_YLD_NEXT_YR_AGGTE",
+    "description": "Estimated Dividend Yield Next Year Aggte"
+   },
+   {
+    "id": "IA375",
+    "mnemonic": "MSCI_DIVIDEND_YIELD",
+    "description": "MSCI Dividend Yield"
+   },
+   {
+    "id": "FD408",
+    "mnemonic": "INDEX_WEIGHTING_METHODOLOGY",
+    "description": "Index Weighting Methodology"
+   },
+   {
+    "id": "DV014",
+    "mnemonic": "EQY_DVD_YLD_12M",
+    "description": "Dividend 12 Month Yld - Gross"
+   },
+   {
+    "id": "BX313",
+    "mnemonic": "INDEX_CVT_STK_DVD_YLD",
+    "description": "Convertible Index Stock Dividend Yield"
+   },
+   {
+    "id": "IN883",
+    "mnemonic": "DIVIDEND_YIELD_MEDIAN",
+    "description": "Dividend Yield Median"
+   },
+   {
+    "id": "DT641",
+    "mnemonic": "871M_QI_DIVIDEND_YIELD_TEST",
+    "description": "871M QI Dividend Yield Test"
+   },
+   {
+    "id": "IR918",
+    "mnemonic": "T12M_DIVIDEND_YIELD_MEDIAN",
+    "description": "Trailing 12 Month Dividend Yield Median"
+   },
+   {
+    "id": "HT005",
+    "mnemonic": "RSI_14D",
+    "description": "RSI 14 Day"
+   },
+   {
+    "id": "HT006",
+    "mnemonic": "RSI_30D",
+    "description": "RSI 30 Day"
+   },
+   {
+    "id": "IX231",
+    "mnemonic": "DIVIDEND_12_MONTH_YIELD_MEDIAN",
+    "description": "Dividend 12 Month Yield Median"
+   },
+   {
+    "id": "HT004",
+    "mnemonic": "RSI_9D",
+    "description": "RSI 9 Day"
+   },
+   {
+    "id": "HT007",
+    "mnemonic": "RSI_3D",
+    "description": "RSI 3 Day"
+   },
+   {
+    "id": "IA294",
+    "mnemonic": "MSCI_YIELD",
+    "description": "MSCI Yield"
+   },
+   {
+    "id": "IA349",
+    "mnemonic": "MSCI_PURIFIED_YIELD",
+    "description": "MSCI Purified Yield"
+   },
+   {
+    "id": "FX176",
+    "mnemonic": "PHI",
+    "description": "Phi"
+   }
+  ]
+ },
+ "field_info": {
+  "IVOL_MID": {
+   "description": "Implied Volatility Mid",
+   "datatype": "Double",
+   "documentation": "Volatility of the underlying security in the Black-Scholes model that yields the option price (mid). Dividends are taken as discrete cash payments for equities and as continuous yields for indices.\n\nEuropean Options: \nValue is derived using the Black-Scholes formula.\n\nAmerican Options: \nValue is derived numerically using a finite-difference PDE (partial differential equation) pricer employing a constant volatility to option maturity and a term structure of interest rates."
+  },
+  "BEST_DIV_YLD": {
+   "description": "BEst Div Yld",
+   "datatype": "Double",
+   "documentation": "Ratio calculated by dividing the dividend per share (DPS) estimate based on the current fiscal year provided by the requested firm/broker by the current price of the security.\n\nPortfolio:\nComputed as the Total Market Value (IN089, INDX_MARKET_CAP) divided by the sum of BEst Dividend Yield Forward 12 Month Contributions from holdings. Contributions are computed as the value of BEst Dividend Yield Forward 12M of the security multiplied by the number of shares held. BEst DPS Forward 12M is derived from BEst DPS (BE010, BEST_DPS) and calculated by taking the weighted average of the current fiscal "
+  },
+  "EQY_DVD_YLD_12M": {
+   "description": "Dividend 12 Month Yld - Gross",
+   "datatype": "Double",
+   "documentation": "Sum of gross dividend per share amounts that have gone ex-dividend over the prior 12 months, divided by the current stock price. Gross and Net Dividend amounts are assumed to be the same when only one is reported.  All Cash Dividend Types are included in this yield calculation.\n\nThe first 'true' statement about current market price in the following is used to calculate the yield:\nIf Last Price (PR005, PX_LAST) is available, and Bid Price (PQ002, PX_BID) is greater than Last Price then use Bid Price.\nIf Last Price is available, and Ask Price (PR004, PX_ASK) is less than Last Price, then use Ask"
+  },
+  "PX_BID": {
+   "description": "Bid Price",
+   "datatype": "Double",
+   "documentation": "Highest price an investor will accept to pay for a security.\n\nFixed Income: \n   Returns the bid price received from the current pricing source. The bid price will always come from the date and time in Time Date of Last Update (PR024, LAST_UPDATE)/Date Of Last Update (PR371, LAST_UPDATE_DT). If there is no bid at that time but there was a valid ask then NA will be returned. If there is no bid and no ask at that time then the value will match Last Price (PR005, PX_LAST).  \n\nLoans:\n   The price at which an investor offers to pay to purchase all or part of a loan.\n \nEquities: \n   If the market is "
+  },
+  "OPT_CONT_SIZE": {
+   "description": "Contract Size",
+   "datatype": "Double",
+   "documentation": "Number of shares that can be exchanged for each option contract exercised.\n\nFor listed & OTC options: Denotes the number of shares that each option contract controls.\n\nFor variance swaps: Denotes the variance notional."
+  },
+  "PX_ASK": {
+   "description": "Ask Price",
+   "datatype": "Double",
+   "documentation": "Lowest price a dealer will accept to sell a security.\n\nFixed Income: \n   Returns the ask price received from the current pricing source. The ask price will always come from the date and time in Time Date of Last Update (PR024, LAST_UPDATE)/Date Of Last Update (PR371, LAST_UPDATE_DT). If there is no ask at that time but there was a valid bid then NA will be returned. If there is no bid and no ask at that time then the value will match Last Price (PR005, PX_LAST).\n\nEquities:\n   If the market is closed, this will return the last ask from the last day the market was open. If the market is open, an"
+  },
+  "IVOL_DELTA": {
+   "description": "Implied Volatility By Delta",
+   "datatype": "Double",
+   "documentation": "Implied volatility corresponding to the specified maturity, optionality and delta level overrides."
+  },
+  "IVOL_MATURITY": {
+   "description": "Implied Volatility Maturity",
+   "datatype": "String",
+   "documentation": "Maturity override for Implied Volatility By Delta (RK445, IVOL_DELTA), Implied Volatility by Sigma (VL360, IVOL_SIGMA), Implied Volatility by Moneyness (VL361, IVOL_MONEYNESS) and Implied Volatility Implied Forward (RK446, IVOL_IMPLIED_FORWARD) calculations.\n\nThis field accepts overrides of 30, 60, 90, 180, 360, 540, and 720 days, as well as first, second, third, fourth, fifth, sixth month and first leap in the following format: 1STM, 2NDM, 3RDM, 4THM, 5THM, 6THM, 30D, 60D, 90D, 180D, 360D, 540D, 720D, 1L (1L is valid for RK445, IVOL_DELTA only). Default value is 90D. For history override, def"
+  },
+  "IVOL_MONEYNESS_LEVEL": {
+   "description": "Implied Volatility Moneyness Level",
+   "datatype": "Double",
+   "documentation": "Percentage of moneyness level used to calculate Implied Volatility by Moneyness (VL361, IVOL_MONEYNESS).  Moneyness level in percentage is defined as strike divided by underlying price times 100. Volatilities are from Listed Implied Volatility Engine (LIVE) calculator. This field displays END OF DAY volatilities only.\n\n*LIVE volatility calculations are currently available for equity stocks and indexes. For all other underlyings a legacy methodology is used.\n\nHistory overrides are:\nMONEY_LVL_50_0\nMONEY_LVL_60_0\nMONEY_LVL_70_0\nMONEY_LVL_75_0\nMONEY_LVL_80_0\nMONEY_LVL_85_0\nMONEY_LVL_90_0\nMONEY_LVL"
+  },
+  "IVOL_MONEYNESS": {
+   "description": "Implied Volatility by Moneyness",
+   "datatype": "Double",
+   "documentation": "Implied volatility (IVOL) corresponding to the specified Implied Volatility Maturity (RK447, IVOL_MATURITY) Implied Volatility Moneyness Level (VL363, IVOL_MONEYNESS_LEVEL) overrides. Volatilities are from Listed Implied Volatility Engine (LIVE) calculator. This field displays END OF DAY volatilities only.\n\n*LIVE volatility calculations are currently available for equity stocks and indexes. For all other underlyings a legacy methodology is used."
+  },
+  "IVOL_IMPLIED_FORWARD": {
+   "description": "Implied Volatility Implied Forward",
+   "datatype": "Double",
+   "documentation": "Implied forward corresponding to the specified maturity override."
+  },
+  "6MTH_IMPVOL_90.0%MNY_DF": {
+   "description": "6 Month IVOL at 90.0% Moneyness LIVE",
+   "datatype": "Double",
+   "documentation": "Six month implied volatility at 90.0% moneyness from the Listed Implied Volatility Engine (LIVE) calculator. This field displays end of day volatilities only.\n\n*LIVE volatility calculations are currently available for equity stocks and indexes. For all other underlyings a legacy methodology is used."
+  },
+  "12MTH_IMPVOL_90.0%MNY_DF": {
+   "description": "12 Month IVOL at 90.0% Moneyness LIVE",
+   "datatype": "Double",
+   "documentation": "12 month implied volatility at 90.0% moneyness from the Listed Implied Volatility Engine (LIVE) calculator. This field displays end of day volatilities only.\n\n*LIVE volatility calculations are currently available for equity stocks and indexes. For all other underlyings a legacy methodology is used."
+  }
+ },
+ "download_log": [
+  {
+   "series_key": "SPX_SPOT",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5779,
+   "message": "",
+   "seconds": 0.99
+  },
+  {
+   "series_key": "VIX",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5813,
+   "message": "",
+   "seconds": 1.03
+  },
+  {
+   "series_key": "FX_USDCHF",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5993,
+   "message": "",
+   "seconds": 0.91
+  },
+  {
+   "series_key": "USD_RATE_0.25Y",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5992,
+   "message": "",
+   "seconds": 0.94
+  },
+  {
+   "series_key": "USD_RATE_0.5Y",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5992,
+   "message": "",
+   "seconds": 0.92
+  },
+  {
+   "series_key": "USD_RATE_1Y",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 4839,
+   "message": "",
+   "seconds": 0.89
+  },
+  {
+   "series_key": "USD_RATE_2Y",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5989,
+   "message": "",
+   "seconds": 1.41
+  },
+  {
+   "series_key": "CASH_RATE_CHF",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5811,
+   "message": "",
+   "seconds": 1.05
+  },
+  {
+   "series_key": "SPX_FWD_30D",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5527,
+   "message": "",
+   "seconds": 0.94
+  },
+  {
+   "series_key": "SPX_IV_30D_50",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 4068,
+   "message": "",
+   "seconds": 1.03
+  },
+  {
+   "series_key": "SPX_IV_30D_60",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 4068,
+   "message": "",
+   "seconds": 0.79
+  },
+  {
+   "series_key": "SPX_IV_30D_70",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 4068,
+   "message": "",
+   "seconds": 0.79
+  },
+  {
+   "series_key": "SPX_IV_30D_75",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 4068,
+   "message": "",
+   "seconds": 0.8
+  },
+  {
+   "series_key": "SPX_IV_30D_80",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5527,
+   "message": "",
+   "seconds": 1.01
+  },
+  {
+   "series_key": "SPX_IV_30D_85",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 4068,
+   "message": "",
+   "seconds": 0.84
+  },
+  {
+   "series_key": "SPX_IV_30D_90",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5527,
+   "message": "",
+   "seconds": 0.95
+  },
+  {
+   "series_key": "SPX_IV_30D_95",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5527,
+   "message": "",
+   "seconds": 1.36
+  },
+  {
+   "series_key": "SPX_IV_30D_97.5",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5527,
+   "message": "",
+   "seconds": 0.99
+  },
+  {
+   "series_key": "SPX_IV_30D_100",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5527,
+   "message": "",
+   "seconds": 1.11
+  },
+  {
+   "series_key": "SPX_IV_30D_102.5",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5527,
+   "message": "",
+   "seconds": 1.1
+  },
+  {
+   "series_key": "SPX_IV_30D_105",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5527,
+   "message": "",
+   "seconds": 0.97
+  },
+  {
+   "series_key": "SPX_IV_30D_110",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5527,
+   "message": "",
+   "seconds": 0.98
+  },
+  {
+   "series_key": "SPX_IV_30D_115",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 4068,
+   "message": "",
+   "seconds": 0.96
+  },
+  {
+   "series_key": "SPX_IV_30D_120",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5527,
+   "message": "",
+   "seconds": 1.14
+  },
+  {
+   "series_key": "SPX_IV_30D_125",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 4068,
+   "message": "",
+   "seconds": 0.74
+  },
+  {
+   "series_key": "SPX_IV_30D_130",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 4068,
+   "message": "",
+   "seconds": 0.86
+  },
+  {
+   "series_key": "SPX_IV_30D_140",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 4068,
+   "message": "",
+   "seconds": 0.83
+  },
+  {
+   "series_key": "SPX_IV_30D_150",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 4068,
+   "message": "",
+   "seconds": 0.78
+  },
+  {
+   "series_key": "SPX_FWD_60D",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5527,
+   "message": "",
+   "seconds": 0.99
+  },
+  {
+   "series_key": "SPX_IV_60D_50",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 4068,
+   "message": "",
+   "seconds": 0.77
+  },
+  {
+   "series_key": "SPX_IV_60D_60",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 4068,
+   "message": "",
+   "seconds": 0.7
+  },
+  {
+   "series_key": "SPX_IV_60D_70",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 4068,
+   "message": "",
+   "seconds": 0.74
+  },
+  {
+   "series_key": "SPX_IV_60D_75",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 4068,
+   "message": "",
+   "seconds": 0.71
+  },
+  {
+   "series_key": "SPX_IV_60D_80",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5527,
+   "message": "",
+   "seconds": 0.98
+  },
+  {
+   "series_key": "SPX_IV_60D_85",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 4068,
+   "message": "",
+   "seconds": 0.92
+  },
+  {
+   "series_key": "SPX_IV_60D_90",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5527,
+   "message": "",
+   "seconds": 0.87
+  },
+  {
+   "series_key": "SPX_IV_60D_95",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5527,
+   "message": "",
+   "seconds": 1.05
+  },
+  {
+   "series_key": "SPX_IV_60D_97.5",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5527,
+   "message": "",
+   "seconds": 0.86
+  },
+  {
+   "series_key": "SPX_IV_60D_100",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5527,
+   "message": "",
+   "seconds": 1.29
+  },
+  {
+   "series_key": "SPX_IV_60D_102.5",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5527,
+   "message": "",
+   "seconds": 2.18
+  },
+  {
+   "series_key": "SPX_IV_60D_105",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5527,
+   "message": "",
+   "seconds": 1.0
+  },
+  {
+   "series_key": "SPX_IV_60D_110",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5527,
+   "message": "",
+   "seconds": 0.94
+  },
+  {
+   "series_key": "SPX_IV_60D_115",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 4068,
+   "message": "",
+   "seconds": 0.9
+  },
+  {
+   "series_key": "SPX_IV_60D_120",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5527,
+   "message": "",
+   "seconds": 1.0
+  },
+  {
+   "series_key": "SPX_IV_60D_125",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 4068,
+   "message": "",
+   "seconds": 1.21
+  },
+  {
+   "series_key": "SPX_IV_60D_130",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 4068,
+   "message": "",
+   "seconds": 1.5
+  },
+  {
+   "series_key": "SPX_IV_60D_140",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 4068,
+   "message": "",
+   "seconds": 1.24
+  },
+  {
+   "series_key": "SPX_IV_60D_150",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 4068,
+   "message": "",
+   "seconds": 1.41
+  },
+  {
+   "series_key": "SPX_FWD_90D",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5527,
+   "message": "",
+   "seconds": 2.02
+  },
+  {
+   "series_key": "SPX_IV_90D_50",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 4068,
+   "message": "",
+   "seconds": 1.78
+  },
+  {
+   "series_key": "SPX_IV_90D_60",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 4068,
+   "message": "",
+   "seconds": 0.8
+  },
+  {
+   "series_key": "SPX_IV_90D_70",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 4068,
+   "message": "",
+   "seconds": 0.85
+  },
+  {
+   "series_key": "SPX_IV_90D_75",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 4068,
+   "message": "",
+   "seconds": 0.91
+  },
+  {
+   "series_key": "SPX_IV_90D_80",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5527,
+   "message": "",
+   "seconds": 1.21
+  },
+  {
+   "series_key": "SPX_IV_90D_85",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 4068,
+   "message": "",
+   "seconds": 0.86
+  },
+  {
+   "series_key": "SPX_IV_90D_90",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5527,
+   "message": "",
+   "seconds": 1.08
+  },
+  {
+   "series_key": "SPX_IV_90D_95",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5527,
+   "message": "",
+   "seconds": 0.96
+  },
+  {
+   "series_key": "SPX_IV_90D_97.5",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5527,
+   "message": "",
+   "seconds": 0.85
+  },
+  {
+   "series_key": "SPX_IV_90D_100",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5527,
+   "message": "",
+   "seconds": 0.94
+  },
+  {
+   "series_key": "SPX_IV_90D_102.5",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5527,
+   "message": "",
+   "seconds": 0.93
+  },
+  {
+   "series_key": "SPX_IV_90D_105",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5527,
+   "message": "",
+   "seconds": 1.11
+  },
+  {
+   "series_key": "SPX_IV_90D_110",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5527,
+   "message": "",
+   "seconds": 0.94
+  },
+  {
+   "series_key": "SPX_IV_90D_115",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 4068,
+   "message": "",
+   "seconds": 0.68
+  },
+  {
+   "series_key": "SPX_IV_90D_120",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5527,
+   "message": "",
+   "seconds": 0.95
+  },
+  {
+   "series_key": "SPX_IV_90D_125",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 4068,
+   "message": "",
+   "seconds": 0.71
+  },
+  {
+   "series_key": "SPX_IV_90D_130",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 4068,
+   "message": "",
+   "seconds": 0.7
+  },
+  {
+   "series_key": "SPX_IV_90D_140",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 4068,
+   "message": "",
+   "seconds": 0.63
+  },
+  {
+   "series_key": "SPX_IV_90D_150",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 4068,
+   "message": "",
+   "seconds": 0.78
+  },
+  {
+   "series_key": "SPX_FWD_180D",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5527,
+   "message": "",
+   "seconds": 0.9
+  },
+  {
+   "series_key": "SPX_IV_180D_50",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 4068,
+   "message": "",
+   "seconds": 0.75
+  },
+  {
+   "series_key": "SPX_IV_180D_60",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 4068,
+   "message": "",
+   "seconds": 0.7
+  },
+  {
+   "series_key": "SPX_IV_180D_70",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 4068,
+   "message": "",
+   "seconds": 0.74
+  },
+  {
+   "series_key": "SPX_IV_180D_75",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 4068,
+   "message": "",
+   "seconds": 0.74
+  },
+  {
+   "series_key": "SPX_IV_180D_80",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5527,
+   "message": "",
+   "seconds": 0.77
+  },
+  {
+   "series_key": "SPX_IV_180D_85",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 4068,
+   "message": "",
+   "seconds": 0.72
+  },
+  {
+   "series_key": "SPX_IV_180D_90",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5527,
+   "message": "",
+   "seconds": 0.81
+  },
+  {
+   "series_key": "SPX_IV_180D_95",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5527,
+   "message": "",
+   "seconds": 0.79
+  },
+  {
+   "series_key": "SPX_IV_180D_97.5",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5527,
+   "message": "",
+   "seconds": 0.87
+  },
+  {
+   "series_key": "SPX_IV_180D_100",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5527,
+   "message": "",
+   "seconds": 1.15
+  },
+  {
+   "series_key": "SPX_IV_180D_102.5",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5527,
+   "message": "",
+   "seconds": 2.36
+  },
+  {
+   "series_key": "SPX_IV_180D_105",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5527,
+   "message": "",
+   "seconds": 1.07
+  },
+  {
+   "series_key": "SPX_IV_180D_110",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5527,
+   "message": "",
+   "seconds": 0.88
+  },
+  {
+   "series_key": "SPX_IV_180D_115",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 4068,
+   "message": "",
+   "seconds": 0.83
+  },
+  {
+   "series_key": "SPX_IV_180D_120",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5527,
+   "message": "",
+   "seconds": 0.84
+  },
+  {
+   "series_key": "SPX_IV_180D_125",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 4068,
+   "message": "",
+   "seconds": 0.67
+  },
+  {
+   "series_key": "SPX_IV_180D_130",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 4068,
+   "message": "",
+   "seconds": 0.69
+  },
+  {
+   "series_key": "SPX_IV_180D_140",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 4068,
+   "message": "",
+   "seconds": 0.78
+  },
+  {
+   "series_key": "SPX_IV_180D_150",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 4068,
+   "message": "",
+   "seconds": 0.68
+  },
+  {
+   "series_key": "SPX_FWD_360D",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5527,
+   "message": "",
+   "seconds": 0.89
+  },
+  {
+   "series_key": "SPX_IV_360D_50",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 4068,
+   "message": "",
+   "seconds": 0.74
+  },
+  {
+   "series_key": "SPX_IV_360D_60",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 4068,
+   "message": "",
+   "seconds": 0.74
+  },
+  {
+   "series_key": "SPX_IV_360D_70",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 4068,
+   "message": "",
+   "seconds": 0.76
+  },
+  {
+   "series_key": "SPX_IV_360D_75",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 4068,
+   "message": "",
+   "seconds": 0.75
+  },
+  {
+   "series_key": "SPX_IV_360D_80",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5527,
+   "message": "",
+   "seconds": 1.19
+  },
+  {
+   "series_key": "SPX_IV_360D_85",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 4068,
+   "message": "",
+   "seconds": 1.25
+  },
+  {
+   "series_key": "SPX_IV_360D_90",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5527,
+   "message": "",
+   "seconds": 2.84
+  },
+  {
+   "series_key": "SPX_IV_360D_95",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5527,
+   "message": "",
+   "seconds": 1.08
+  },
+  {
+   "series_key": "SPX_IV_360D_97.5",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5527,
+   "message": "",
+   "seconds": 0.93
+  },
+  {
+   "series_key": "SPX_IV_360D_100",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5527,
+   "message": "",
+   "seconds": 0.95
+  },
+  {
+   "series_key": "SPX_IV_360D_102.5",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5527,
+   "message": "",
+   "seconds": 1.24
+  },
+  {
+   "series_key": "SPX_IV_360D_105",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5527,
+   "message": "",
+   "seconds": 1.18
+  },
+  {
+   "series_key": "SPX_IV_360D_110",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5527,
+   "message": "",
+   "seconds": 7.61
+  },
+  {
+   "series_key": "SPX_IV_360D_115",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 4068,
+   "message": "",
+   "seconds": 1.81
+  },
+  {
+   "series_key": "SPX_IV_360D_120",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5527,
+   "message": "",
+   "seconds": 3.25
+  },
+  {
+   "series_key": "SPX_IV_360D_125",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 4068,
+   "message": "",
+   "seconds": 3.01
+  },
+  {
+   "series_key": "SPX_IV_360D_130",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 4068,
+   "message": "",
+   "seconds": 5.16
+  },
+  {
+   "series_key": "SPX_IV_360D_140",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 4068,
+   "message": "",
+   "seconds": 1.59
+  },
+  {
+   "series_key": "SPX_IV_360D_150",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 4068,
+   "message": "",
+   "seconds": 1.28
+  },
+  {
+   "series_key": "SPX_FWD_540D",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5527,
+   "message": "",
+   "seconds": 2.0
+  },
+  {
+   "series_key": "SPX_IV_540D_50",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 4068,
+   "message": "",
+   "seconds": 1.39
+  },
+  {
+   "series_key": "SPX_IV_540D_60",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 4068,
+   "message": "",
+   "seconds": 1.61
+  },
+  {
+   "series_key": "SPX_IV_540D_70",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 4068,
+   "message": "",
+   "seconds": 2.17
+  },
+  {
+   "series_key": "SPX_IV_540D_75",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 4068,
+   "message": "",
+   "seconds": 1.89
+  },
+  {
+   "series_key": "SPX_IV_540D_80",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5527,
+   "message": "",
+   "seconds": 1.9
+  },
+  {
+   "series_key": "SPX_IV_540D_85",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 4068,
+   "message": "",
+   "seconds": 1.23
+  },
+  {
+   "series_key": "SPX_IV_540D_90",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5527,
+   "message": "",
+   "seconds": 1.67
+  },
+  {
+   "series_key": "SPX_IV_540D_95",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5527,
+   "message": "",
+   "seconds": 1.78
+  },
+  {
+   "series_key": "SPX_IV_540D_97.5",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5527,
+   "message": "",
+   "seconds": 2.68
+  },
+  {
+   "series_key": "SPX_IV_540D_100",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5527,
+   "message": "",
+   "seconds": 1.45
+  },
+  {
+   "series_key": "SPX_IV_540D_102.5",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5527,
+   "message": "",
+   "seconds": 1.8
+  },
+  {
+   "series_key": "SPX_IV_540D_105",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5527,
+   "message": "",
+   "seconds": 2.07
+  },
+  {
+   "series_key": "SPX_IV_540D_110",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5527,
+   "message": "",
+   "seconds": 2.2
+  },
+  {
+   "series_key": "SPX_IV_540D_115",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 4068,
+   "message": "",
+   "seconds": 2.15
+  },
+  {
+   "series_key": "SPX_IV_540D_120",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5527,
+   "message": "",
+   "seconds": 2.19
+  },
+  {
+   "series_key": "SPX_IV_540D_125",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 4068,
+   "message": "",
+   "seconds": 2.84
+  },
+  {
+   "series_key": "SPX_IV_540D_130",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 4068,
+   "message": "",
+   "seconds": 1.37
+  },
+  {
+   "series_key": "SPX_IV_540D_140",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 4068,
+   "message": "",
+   "seconds": 1.09
+  },
+  {
+   "series_key": "SPX_IV_540D_150",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 4068,
+   "message": "",
+   "seconds": 0.82
+  },
+  {
+   "series_key": "SPX_FWD_720D",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5408,
+   "message": "",
+   "seconds": 1.07
+  },
+  {
+   "series_key": "SPX_IV_720D_50",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 4068,
+   "message": "",
+   "seconds": 0.85
+  },
+  {
+   "series_key": "SPX_IV_720D_60",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 4068,
+   "message": "",
+   "seconds": 0.86
+  },
+  {
+   "series_key": "SPX_IV_720D_70",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 4068,
+   "message": "",
+   "seconds": 1.01
+  },
+  {
+   "series_key": "SPX_IV_720D_75",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 4068,
+   "message": "",
+   "seconds": 1.08
+  },
+  {
+   "series_key": "SPX_IV_720D_80",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5408,
+   "message": "",
+   "seconds": 1.46
+  },
+  {
+   "series_key": "SPX_IV_720D_85",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 4068,
+   "message": "",
+   "seconds": 0.79
+  },
+  {
+   "series_key": "SPX_IV_720D_90",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5433,
+   "message": "",
+   "seconds": 1.24
+  },
+  {
+   "series_key": "SPX_IV_720D_95",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5433,
+   "message": "",
+   "seconds": 1.21
+  },
+  {
+   "series_key": "SPX_IV_720D_97.5",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5433,
+   "message": "",
+   "seconds": 1.22
+  },
+  {
+   "series_key": "SPX_IV_720D_100",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5433,
+   "message": "",
+   "seconds": 1.1
+  },
+  {
+   "series_key": "SPX_IV_720D_102.5",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5433,
+   "message": "",
+   "seconds": 1.14
+  },
+  {
+   "series_key": "SPX_IV_720D_105",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5433,
+   "message": "",
+   "seconds": 1.13
+  },
+  {
+   "series_key": "SPX_IV_720D_110",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5433,
+   "message": "",
+   "seconds": 1.17
+  },
+  {
+   "series_key": "SPX_IV_720D_115",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 4068,
+   "message": "",
+   "seconds": 1.06
+  },
+  {
+   "series_key": "SPX_IV_720D_120",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 5408,
+   "message": "",
+   "seconds": 1.23
+  },
+  {
+   "series_key": "SPX_IV_720D_125",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 4068,
+   "message": "",
+   "seconds": 0.88
+  },
+  {
+   "series_key": "SPX_IV_720D_130",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 4068,
+   "message": "",
+   "seconds": 0.79
+  },
+  {
+   "series_key": "SPX_IV_720D_140",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 4068,
+   "message": "",
+   "seconds": 0.76
+  },
+  {
+   "series_key": "SPX_IV_720D_150",
+   "start": "2004-01-01",
+   "end": "2026-12-21",
+   "status": "OK",
+   "n_obs": 4068,
+   "message": "",
+   "seconds": 0.78
+  }
+ ],
+ "series": {
+  "SPX_SPOT": {
+   "first": "2004-01-02",
+   "last": "2026-12-21",
+   "n_obs": 5779,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 676.53,
+   "max": 7818.93,
+   "security": "SPX Index",
+   "field": "PX_LAST",
+   "overrides": {},
+   "role": "spot",
+   "errors": []
+  },
+  "VIX": {
+   "first": "2004-01-02",
+   "last": "2026-12-21",
+   "n_obs": 5813,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 9.14,
+   "max": 82.69,
+   "security": "VIX Index",
+   "field": "PX_LAST",
+   "overrides": {},
+   "role": "signal",
+   "errors": []
+  },
+  "FX_USDCHF": {
+   "first": "2004-01-01",
+   "last": "2026-12-21",
+   "n_obs": 5993,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 0.7209,
+   "max": 1.3256,
+   "security": "USDCHF Curncy",
+   "field": "PX_LAST",
+   "overrides": {},
+   "role": "fx",
+   "errors": []
+  },
+  "USD_RATE_0.25Y": {
+   "first": "2004-01-01",
+   "last": "2026-12-21",
+   "n_obs": 5992,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": -0.1372,
+   "max": 5.507,
+   "security": "USGG3M Index",
+   "field": "PX_LAST",
+   "overrides": {},
+   "role": "usd_rate",
+   "errors": []
+  },
+  "USD_RATE_0.5Y": {
+   "first": "2004-01-01",
+   "last": "2026-12-21",
+   "n_obs": 5992,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": -0.0279,
+   "max": 5.5834,
+   "security": "USGG6M Index",
+   "field": "PX_LAST",
+   "overrides": {},
+   "role": "usd_rate",
+   "errors": []
+  },
+  "USD_RATE_1Y": {
+   "first": "2008-06-04",
+   "last": "2026-12-21",
+   "n_obs": 4839,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 0.033,
+   "max": 5.4889,
+   "security": "USGG12M Index",
+   "field": "PX_LAST",
+   "overrides": {},
+   "role": "usd_rate",
+   "errors": []
+  },
+  "USD_RATE_2Y": {
+   "first": "2004-01-01",
+   "last": "2026-12-21",
+   "n_obs": 5989,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 0.1013,
+   "max": 5.275,
+   "security": "USGG2YR Index",
+   "field": "PX_LAST",
+   "overrides": {},
+   "role": "usd_rate",
+   "errors": []
+  },
+  "CASH_RATE_CHF": {
+   "first": "2004-01-05",
+   "last": "2026-12-18",
+   "n_obs": 5811,
+   "pct_valid_in_range": 98.08,
+   "longest_gap_trading_days": 4,
+   "min": -1.693478,
+   "max": 2.621298,
+   "security": "SSARON Index",
+   "field": "PX_LAST",
+   "overrides": {},
+   "role": "cash_rate",
+   "errors": []
+  },
+  "SPX_FWD_30D": {
+   "first": "2005-01-03",
+   "last": "2026-12-21",
+   "n_obs": 5527,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 667.79,
+   "max": 7847.19,
+   "security": "SPX Index",
+   "field": "IVOL_IMPLIED_FORWARD",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_30D"
+   },
+   "role": "forward",
+   "errors": []
+  },
+  "SPX_IV_30D_50": {
+   "first": "2010-10-19",
+   "last": "2026-12-21",
+   "n_obs": 4068,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 16.04,
+   "max": 161.53,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_30D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_50_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_30D_60": {
+   "first": "2010-10-19",
+   "last": "2026-12-21",
+   "n_obs": 4068,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 16.04,
+   "max": 136.44,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_30D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_60_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_30D_70": {
+   "first": "2010-10-19",
+   "last": "2026-12-21",
+   "n_obs": 4068,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 16.04,
+   "max": 110.5,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_30D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_70_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_30D_75": {
+   "first": "2010-10-19",
+   "last": "2026-12-21",
+   "n_obs": 4068,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 16.04,
+   "max": 98.45,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_30D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_75_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_30D_80": {
+   "first": "2005-01-03",
+   "last": "2026-12-21",
+   "n_obs": 5527,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 11.13,
+   "max": 92.51,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_30D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_80_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_30D_85": {
+   "first": "2010-10-19",
+   "last": "2026-12-21",
+   "n_obs": 4068,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 16.04,
+   "max": 89.27,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_30D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_85_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_30D_90": {
+   "first": "2005-01-03",
+   "last": "2026-12-21",
+   "n_obs": 5527,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 11.13,
+   "max": 85.72,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_30D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_90_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_30D_95": {
+   "first": "2005-01-03",
+   "last": "2026-12-21",
+   "n_obs": 5527,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 10.07,
+   "max": 81.69,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_30D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_95_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_30D_97.5": {
+   "first": "2005-01-03",
+   "last": "2026-12-21",
+   "n_obs": 5527,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 9.21,
+   "max": 79.65,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_30D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_97_5"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_30D_100": {
+   "first": "2005-01-03",
+   "last": "2026-12-21",
+   "n_obs": 5527,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 6.25,
+   "max": 77.69,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_30D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_100_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_30D_102.5": {
+   "first": "2005-01-03",
+   "last": "2026-12-21",
+   "n_obs": 5527,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 5.19,
+   "max": 75.97,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_30D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_102_5"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_30D_105": {
+   "first": "2005-01-03",
+   "last": "2026-12-21",
+   "n_obs": 5527,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 6.64,
+   "max": 73.03,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_30D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_105_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_30D_110": {
+   "first": "2005-01-03",
+   "last": "2026-12-21",
+   "n_obs": 5527,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 6.49,
+   "max": 67.18,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_30D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_110_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_30D_115": {
+   "first": "2010-10-19",
+   "last": "2026-12-21",
+   "n_obs": 4068,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 8.24,
+   "max": 60.7,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_30D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_115_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_30D_120": {
+   "first": "2005-01-03",
+   "last": "2026-12-21",
+   "n_obs": 5527,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 6.43,
+   "max": 63.63,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_30D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_120_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_30D_125": {
+   "first": "2010-10-19",
+   "last": "2026-12-21",
+   "n_obs": 4068,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 8.24,
+   "max": 64.18,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_30D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_125_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_30D_130": {
+   "first": "2010-10-19",
+   "last": "2026-12-21",
+   "n_obs": 4068,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 8.24,
+   "max": 64.18,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_30D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_130_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_30D_140": {
+   "first": "2010-10-19",
+   "last": "2026-12-21",
+   "n_obs": 4068,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 8.24,
+   "max": 64.18,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_30D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_140_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_30D_150": {
+   "first": "2010-10-19",
+   "last": "2026-12-21",
+   "n_obs": 4068,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 8.24,
+   "max": 64.18,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_30D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_150_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_FWD_60D": {
+   "first": "2005-01-03",
+   "last": "2026-12-21",
+   "n_obs": 5527,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 666.56,
+   "max": 7865.87,
+   "security": "SPX Index",
+   "field": "IVOL_IMPLIED_FORWARD",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_60D"
+   },
+   "role": "forward",
+   "errors": []
+  },
+  "SPX_IV_60D_50": {
+   "first": "2010-10-19",
+   "last": "2026-12-21",
+   "n_obs": 4068,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 1.25,
+   "max": 102.69,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_60D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_50_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_60D_60": {
+   "first": "2010-10-19",
+   "last": "2026-12-21",
+   "n_obs": 4068,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 11.25,
+   "max": 95.74,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_60D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_60_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_60D_70": {
+   "first": "2010-10-19",
+   "last": "2026-12-21",
+   "n_obs": 4068,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 14.09,
+   "max": 89.98,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_60D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_70_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_60D_75": {
+   "first": "2010-10-19",
+   "last": "2026-12-21",
+   "n_obs": 4068,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 14.95,
+   "max": 86.42,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_60D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_75_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_60D_80": {
+   "first": "2005-01-03",
+   "last": "2026-12-21",
+   "n_obs": 5527,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 11.31,
+   "max": 84.21,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_60D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_80_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_60D_85": {
+   "first": "2010-10-19",
+   "last": "2026-12-21",
+   "n_obs": 4068,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 15.49,
+   "max": 81.02,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_60D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_85_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_60D_90": {
+   "first": "2005-01-03",
+   "last": "2026-12-21",
+   "n_obs": 5527,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 11.4,
+   "max": 77.35,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_60D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_90_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_60D_95": {
+   "first": "2005-01-03",
+   "last": "2026-12-21",
+   "n_obs": 5527,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 10.75,
+   "max": 73.95,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_60D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_95_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_60D_97.5": {
+   "first": "2005-01-03",
+   "last": "2026-12-21",
+   "n_obs": 5527,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 10.08,
+   "max": 72.8,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_60D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_97_5"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_60D_100": {
+   "first": "2005-01-03",
+   "last": "2026-12-21",
+   "n_obs": 5527,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 7.67,
+   "max": 70.5,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_60D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_100_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_60D_102.5": {
+   "first": "2005-01-03",
+   "last": "2026-12-21",
+   "n_obs": 5527,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 6.3,
+   "max": 68.6,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_60D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_102_5"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_60D_105": {
+   "first": "2005-01-03",
+   "last": "2026-12-21",
+   "n_obs": 5527,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 6.37,
+   "max": 66.6,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_60D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_105_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_60D_110": {
+   "first": "2005-01-03",
+   "last": "2026-12-21",
+   "n_obs": 5527,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 7.14,
+   "max": 63.08,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_60D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_110_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_60D_115": {
+   "first": "2010-10-19",
+   "last": "2026-12-21",
+   "n_obs": 4068,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 8.23,
+   "max": 57.13,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_60D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_115_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_60D_120": {
+   "first": "2005-01-03",
+   "last": "2026-12-21",
+   "n_obs": 5527,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 7.15,
+   "max": 58.39,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_60D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_120_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_60D_125": {
+   "first": "2010-10-19",
+   "last": "2026-12-21",
+   "n_obs": 4068,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 8.23,
+   "max": 44.9,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_60D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_125_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_60D_130": {
+   "first": "2010-10-19",
+   "last": "2026-12-21",
+   "n_obs": 4068,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 8.23,
+   "max": 40.45,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_60D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_130_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_60D_140": {
+   "first": "2010-10-19",
+   "last": "2026-12-21",
+   "n_obs": 4068,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 8.23,
+   "max": 40.29,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_60D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_140_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_60D_150": {
+   "first": "2010-10-19",
+   "last": "2026-12-21",
+   "n_obs": 4068,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 8.23,
+   "max": 41.82,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_60D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_150_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_FWD_90D": {
+   "first": "2005-01-03",
+   "last": "2026-12-21",
+   "n_obs": 5527,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 665.09,
+   "max": 7894.33,
+   "security": "SPX Index",
+   "field": "IVOL_IMPLIED_FORWARD",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_90D"
+   },
+   "role": "forward",
+   "errors": []
+  },
+  "SPX_IV_90D_50": {
+   "first": "2010-10-19",
+   "last": "2026-12-21",
+   "n_obs": 4068,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 16.09,
+   "max": 95.57,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_90D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_50_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_90D_60": {
+   "first": "2010-10-19",
+   "last": "2026-12-21",
+   "n_obs": 4068,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 16.35,
+   "max": 89.26,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_90D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_60_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_90D_70": {
+   "first": "2010-10-19",
+   "last": "2026-12-21",
+   "n_obs": 4068,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 16.59,
+   "max": 82.94,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_90D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_70_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_90D_75": {
+   "first": "2010-10-19",
+   "last": "2026-12-21",
+   "n_obs": 4068,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 16.69,
+   "max": 79.95,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_90D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_75_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_90D_80": {
+   "first": "2005-01-03",
+   "last": "2026-12-21",
+   "n_obs": 5527,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 11.26,
+   "max": 77.0,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_90D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_80_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_90D_85": {
+   "first": "2010-10-19",
+   "last": "2026-12-21",
+   "n_obs": 4068,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 16.85,
+   "max": 73.55,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_90D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_85_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_90D_90": {
+   "first": "2005-01-03",
+   "last": "2026-12-21",
+   "n_obs": 5527,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 11.24,
+   "max": 70.32,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_90D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_90_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_90D_95": {
+   "first": "2005-01-03",
+   "last": "2026-12-21",
+   "n_obs": 5527,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 10.81,
+   "max": 66.86,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_90D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_95_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_90D_97.5": {
+   "first": "2005-01-03",
+   "last": "2026-12-21",
+   "n_obs": 5527,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 10.5,
+   "max": 65.45,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_90D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_97_5"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_90D_100": {
+   "first": "2005-01-03",
+   "last": "2026-12-21",
+   "n_obs": 5527,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 8.47,
+   "max": 63.45,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_90D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_100_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_90D_102.5": {
+   "first": "2005-01-03",
+   "last": "2026-12-21",
+   "n_obs": 5527,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 7.02,
+   "max": 62.28,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_90D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_102_5"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_90D_105": {
+   "first": "2005-01-03",
+   "last": "2026-12-21",
+   "n_obs": 5527,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 6.65,
+   "max": 61.13,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_90D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_105_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_90D_110": {
+   "first": "2005-01-03",
+   "last": "2026-12-21",
+   "n_obs": 5527,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 7.38,
+   "max": 58.91,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_90D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_110_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_90D_115": {
+   "first": "2010-10-19",
+   "last": "2026-12-21",
+   "n_obs": 4068,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 7.57,
+   "max": 51.63,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_90D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_115_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_90D_120": {
+   "first": "2005-01-03",
+   "last": "2026-12-21",
+   "n_obs": 5527,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 7.37,
+   "max": 54.88,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_90D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_120_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_90D_125": {
+   "first": "2010-10-19",
+   "last": "2026-12-21",
+   "n_obs": 4068,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 7.57,
+   "max": 41.77,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_90D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_125_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_90D_130": {
+   "first": "2010-10-19",
+   "last": "2026-12-21",
+   "n_obs": 4068,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 7.57,
+   "max": 36.95,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_90D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_130_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_90D_140": {
+   "first": "2010-10-19",
+   "last": "2026-12-21",
+   "n_obs": 4068,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 7.57,
+   "max": 33.84,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_90D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_140_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_90D_150": {
+   "first": "2010-10-19",
+   "last": "2026-12-21",
+   "n_obs": 4068,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 7.57,
+   "max": 36.84,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_90D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_150_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_FWD_180D": {
+   "first": "2005-01-03",
+   "last": "2026-12-21",
+   "n_obs": 5527,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 662.89,
+   "max": 7970.02,
+   "security": "SPX Index",
+   "field": "IVOL_IMPLIED_FORWARD",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_180D"
+   },
+   "role": "forward",
+   "errors": []
+  },
+  "SPX_IV_180D_50": {
+   "first": "2010-10-19",
+   "last": "2026-12-21",
+   "n_obs": 4068,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 23.3,
+   "max": 78.66,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_180D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_50_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_180D_60": {
+   "first": "2010-10-19",
+   "last": "2026-12-21",
+   "n_obs": 4068,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 23.87,
+   "max": 73.0,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_180D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_60_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_180D_70": {
+   "first": "2010-10-19",
+   "last": "2026-12-21",
+   "n_obs": 4068,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 24.0,
+   "max": 67.56,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_180D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_70_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_180D_75": {
+   "first": "2010-10-19",
+   "last": "2026-12-21",
+   "n_obs": 4068,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 22.02,
+   "max": 64.92,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_180D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_75_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_180D_80": {
+   "first": "2005-01-03",
+   "last": "2026-12-21",
+   "n_obs": 5527,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 10.32,
+   "max": 62.49,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_180D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_80_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_180D_85": {
+   "first": "2010-10-19",
+   "last": "2026-12-21",
+   "n_obs": 4068,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 17.96,
+   "max": 59.58,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_180D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_85_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_180D_90": {
+   "first": "2005-01-03",
+   "last": "2026-12-21",
+   "n_obs": 5527,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 10.31,
+   "max": 58.4,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_180D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_90_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_180D_95": {
+   "first": "2005-01-03",
+   "last": "2026-12-21",
+   "n_obs": 5527,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 10.31,
+   "max": 56.47,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_180D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_95_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_180D_97.5": {
+   "first": "2005-01-03",
+   "last": "2026-12-21",
+   "n_obs": 5527,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 10.31,
+   "max": 55.53,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_180D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_97_5"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_180D_100": {
+   "first": "2005-01-03",
+   "last": "2026-12-21",
+   "n_obs": 5527,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 10.32,
+   "max": 54.62,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_180D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_100_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_180D_102.5": {
+   "first": "2005-01-03",
+   "last": "2026-12-21",
+   "n_obs": 5527,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 9.35,
+   "max": 53.72,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_180D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_102_5"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_180D_105": {
+   "first": "2005-01-03",
+   "last": "2026-12-21",
+   "n_obs": 5527,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 8.28,
+   "max": 52.84,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_180D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_105_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_180D_110": {
+   "first": "2005-01-03",
+   "last": "2026-12-21",
+   "n_obs": 5527,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 7.67,
+   "max": 51.16,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_180D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_110_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_180D_115": {
+   "first": "2010-10-19",
+   "last": "2026-12-21",
+   "n_obs": 4068,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 8.28,
+   "max": 40.9,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_180D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_115_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_180D_120": {
+   "first": "2005-01-03",
+   "last": "2026-12-21",
+   "n_obs": 5527,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 7.91,
+   "max": 48.09,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_180D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_120_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_180D_125": {
+   "first": "2010-10-19",
+   "last": "2026-12-21",
+   "n_obs": 4068,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 8.11,
+   "max": 33.87,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_180D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_125_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_180D_130": {
+   "first": "2010-10-19",
+   "last": "2026-12-21",
+   "n_obs": 4068,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 8.11,
+   "max": 30.4,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_180D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_130_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_180D_140": {
+   "first": "2010-10-19",
+   "last": "2026-12-21",
+   "n_obs": 4068,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 8.11,
+   "max": 27.32,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_180D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_140_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_180D_150": {
+   "first": "2010-10-19",
+   "last": "2026-12-21",
+   "n_obs": 4068,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 8.11,
+   "max": 28.88,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_180D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_150_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_FWD_360D": {
+   "first": "2005-01-03",
+   "last": "2026-12-21",
+   "n_obs": 5527,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 659.96,
+   "max": 8144.29,
+   "security": "SPX Index",
+   "field": "IVOL_IMPLIED_FORWARD",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_360D"
+   },
+   "role": "forward",
+   "errors": []
+  },
+  "SPX_IV_360D_50": {
+   "first": "2010-10-19",
+   "last": "2026-12-21",
+   "n_obs": 4068,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 26.67,
+   "max": 61.85,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_360D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_50_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_360D_60": {
+   "first": "2010-10-19",
+   "last": "2026-12-21",
+   "n_obs": 4068,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 25.93,
+   "max": 57.45,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_360D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_60_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_360D_70": {
+   "first": "2010-10-19",
+   "last": "2026-12-21",
+   "n_obs": 4068,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 22.99,
+   "max": 53.31,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_360D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_70_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_360D_75": {
+   "first": "2010-10-19",
+   "last": "2026-12-21",
+   "n_obs": 4068,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 21.26,
+   "max": 51.26,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_360D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_75_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_360D_80": {
+   "first": "2005-01-03",
+   "last": "2026-12-21",
+   "n_obs": 5527,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 12.52,
+   "max": 53.91,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_360D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_80_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_360D_85": {
+   "first": "2010-10-19",
+   "last": "2026-12-21",
+   "n_obs": 4068,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 17.82,
+   "max": 47.19,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_360D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_85_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_360D_90": {
+   "first": "2005-01-03",
+   "last": "2026-12-21",
+   "n_obs": 5527,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 12.52,
+   "max": 51.15,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_360D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_90_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_360D_95": {
+   "first": "2005-01-03",
+   "last": "2026-12-21",
+   "n_obs": 5527,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 12.18,
+   "max": 49.83,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_360D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_95_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_360D_97.5": {
+   "first": "2005-01-03",
+   "last": "2026-12-21",
+   "n_obs": 5527,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 11.91,
+   "max": 49.19,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_360D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_97_5"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_360D_100": {
+   "first": "2005-01-03",
+   "last": "2026-12-21",
+   "n_obs": 5527,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 11.63,
+   "max": 48.56,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_360D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_100_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_360D_102.5": {
+   "first": "2005-01-03",
+   "last": "2026-12-21",
+   "n_obs": 5527,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 11.42,
+   "max": 47.94,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_360D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_102_5"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_360D_105": {
+   "first": "2005-01-03",
+   "last": "2026-12-21",
+   "n_obs": 5527,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 10.9,
+   "max": 47.34,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_360D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_105_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_360D_110": {
+   "first": "2005-01-03",
+   "last": "2026-12-21",
+   "n_obs": 5527,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 9.66,
+   "max": 46.16,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_360D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_110_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_360D_115": {
+   "first": "2010-10-19",
+   "last": "2026-12-21",
+   "n_obs": 4068,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 9.01,
+   "max": 34.64,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_360D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_115_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_360D_120": {
+   "first": "2005-01-03",
+   "last": "2026-12-21",
+   "n_obs": 5527,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 8.91,
+   "max": 43.93,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_360D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_120_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_360D_125": {
+   "first": "2010-10-19",
+   "last": "2026-12-21",
+   "n_obs": 4068,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 8.76,
+   "max": 29.91,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_360D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_125_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_360D_130": {
+   "first": "2010-10-19",
+   "last": "2026-12-21",
+   "n_obs": 4068,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 9.08,
+   "max": 27.61,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_360D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_130_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_360D_140": {
+   "first": "2010-10-19",
+   "last": "2026-12-21",
+   "n_obs": 4068,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 9.34,
+   "max": 27.39,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_360D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_140_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_360D_150": {
+   "first": "2010-10-19",
+   "last": "2026-12-21",
+   "n_obs": 4068,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 9.42,
+   "max": 29.49,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_360D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_150_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_FWD_540D": {
+   "first": "2005-01-03",
+   "last": "2026-12-21",
+   "n_obs": 5527,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 657.94,
+   "max": 10216.07,
+   "security": "SPX Index",
+   "field": "IVOL_IMPLIED_FORWARD",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_540D"
+   },
+   "role": "forward",
+   "errors": []
+  },
+  "SPX_IV_540D_50": {
+   "first": "2010-10-19",
+   "last": "2026-12-21",
+   "n_obs": 4068,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 26.26,
+   "max": 53.89,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_540D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_50_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_540D_60": {
+   "first": "2010-10-19",
+   "last": "2026-12-21",
+   "n_obs": 4068,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 24.63,
+   "max": 49.84,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_540D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_60_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_540D_70": {
+   "first": "2010-10-19",
+   "last": "2026-12-21",
+   "n_obs": 4068,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 21.55,
+   "max": 46.48,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_540D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_70_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_540D_75": {
+   "first": "2010-10-19",
+   "last": "2026-12-21",
+   "n_obs": 4068,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 20.46,
+   "max": 44.43,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_540D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_75_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_540D_80": {
+   "first": "2005-01-03",
+   "last": "2026-12-21",
+   "n_obs": 5527,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 13.03,
+   "max": 50.0,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_540D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_80_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_540D_85": {
+   "first": "2010-10-19",
+   "last": "2026-12-21",
+   "n_obs": 4068,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 17.78,
+   "max": 40.97,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_540D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_85_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_540D_90": {
+   "first": "2005-01-03",
+   "last": "2026-12-21",
+   "n_obs": 5527,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 13.03,
+   "max": 47.65,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_540D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_90_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_540D_95": {
+   "first": "2005-01-03",
+   "last": "2026-12-21",
+   "n_obs": 5527,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 12.79,
+   "max": 46.54,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_540D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_95_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_540D_97.5": {
+   "first": "2005-01-03",
+   "last": "2026-12-21",
+   "n_obs": 5527,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 12.5,
+   "max": 46.01,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_540D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_97_5"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_540D_100": {
+   "first": "2005-01-03",
+   "last": "2026-12-21",
+   "n_obs": 5527,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 12.2,
+   "max": 45.48,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_540D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_100_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_540D_102.5": {
+   "first": "2005-01-03",
+   "last": "2026-12-21",
+   "n_obs": 5527,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 11.9,
+   "max": 44.97,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_540D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_102_5"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_540D_105": {
+   "first": "2005-01-03",
+   "last": "2026-12-21",
+   "n_obs": 5527,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 11.86,
+   "max": 44.47,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_540D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_105_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_540D_110": {
+   "first": "2005-01-03",
+   "last": "2026-12-21",
+   "n_obs": 5527,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 11.26,
+   "max": 43.5,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_540D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_110_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_540D_115": {
+   "first": "2010-10-19",
+   "last": "2026-12-21",
+   "n_obs": 4068,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 10.48,
+   "max": 31.28,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_540D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_115_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_540D_120": {
+   "first": "2005-01-03",
+   "last": "2026-12-21",
+   "n_obs": 5527,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 9.87,
+   "max": 41.67,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_540D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_120_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_540D_125": {
+   "first": "2010-10-19",
+   "last": "2026-12-21",
+   "n_obs": 4068,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 9.46,
+   "max": 27.93,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_540D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_125_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_540D_130": {
+   "first": "2010-10-19",
+   "last": "2026-12-21",
+   "n_obs": 4068,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 9.04,
+   "max": 26.36,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_540D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_130_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_540D_140": {
+   "first": "2010-10-19",
+   "last": "2026-12-21",
+   "n_obs": 4068,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 9.04,
+   "max": 24.46,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_540D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_140_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_540D_150": {
+   "first": "2010-10-19",
+   "last": "2026-12-21",
+   "n_obs": 4068,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 9.04,
+   "max": 25.46,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_540D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_150_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_FWD_720D": {
+   "first": "2005-06-23",
+   "last": "2026-12-21",
+   "n_obs": 5408,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 657.16,
+   "max": 14021.94,
+   "security": "SPX Index",
+   "field": "IVOL_IMPLIED_FORWARD",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_720D"
+   },
+   "role": "forward",
+   "errors": []
+  },
+  "SPX_IV_720D_50": {
+   "first": "2010-10-19",
+   "last": "2026-12-21",
+   "n_obs": 4068,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 24.42,
+   "max": 49.12,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_720D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_50_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_720D_60": {
+   "first": "2010-10-19",
+   "last": "2026-12-21",
+   "n_obs": 4068,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 21.93,
+   "max": 45.34,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_720D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_60_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_720D_70": {
+   "first": "2010-10-19",
+   "last": "2026-12-21",
+   "n_obs": 4068,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 20.55,
+   "max": 42.15,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_720D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_70_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_720D_75": {
+   "first": "2010-10-19",
+   "last": "2026-12-21",
+   "n_obs": 4068,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 20.04,
+   "max": 40.57,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_720D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_75_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_720D_80": {
+   "first": "2005-06-23",
+   "last": "2026-12-21",
+   "n_obs": 5408,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 15.11,
+   "max": 47.47,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_720D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_80_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_720D_85": {
+   "first": "2010-10-19",
+   "last": "2026-12-21",
+   "n_obs": 4068,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 17.79,
+   "max": 37.55,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_720D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_85_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_720D_90": {
+   "first": "2005-05-18",
+   "last": "2026-12-21",
+   "n_obs": 5433,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 15.11,
+   "max": 45.45,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_720D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_90_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_720D_95": {
+   "first": "2005-05-18",
+   "last": "2026-12-21",
+   "n_obs": 5433,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 14.23,
+   "max": 44.49,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_720D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_95_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_720D_97.5": {
+   "first": "2005-05-18",
+   "last": "2026-12-21",
+   "n_obs": 5433,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 13.82,
+   "max": 44.03,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_720D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_97_5"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_720D_100": {
+   "first": "2005-05-18",
+   "last": "2026-12-21",
+   "n_obs": 5433,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 13.43,
+   "max": 43.58,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_720D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_100_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_720D_102.5": {
+   "first": "2005-05-18",
+   "last": "2026-12-21",
+   "n_obs": 5433,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 13.07,
+   "max": 43.14,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_720D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_102_5"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_720D_105": {
+   "first": "2005-05-18",
+   "last": "2026-12-21",
+   "n_obs": 5433,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 12.73,
+   "max": 42.7,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_720D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_105_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_720D_110": {
+   "first": "2005-05-18",
+   "last": "2026-12-21",
+   "n_obs": 5433,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 12.08,
+   "max": 41.86,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_720D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_110_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_720D_115": {
+   "first": "2010-10-19",
+   "last": "2026-12-21",
+   "n_obs": 4068,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 11.59,
+   "max": 29.7,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_720D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_115_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_720D_120": {
+   "first": "2005-06-23",
+   "last": "2026-12-21",
+   "n_obs": 5408,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 10.83,
+   "max": 40.28,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_720D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_120_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_720D_125": {
+   "first": "2010-10-19",
+   "last": "2026-12-21",
+   "n_obs": 4068,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 10.45,
+   "max": 27.16,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_720D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_125_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_720D_130": {
+   "first": "2010-10-19",
+   "last": "2026-12-21",
+   "n_obs": 4068,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 10.05,
+   "max": 26.71,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_720D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_130_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_720D_140": {
+   "first": "2010-10-19",
+   "last": "2026-12-21",
+   "n_obs": 4068,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 9.43,
+   "max": 26.71,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_720D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_140_0"
+   },
+   "role": "iv",
+   "errors": []
+  },
+  "SPX_IV_720D_150": {
+   "first": "2010-10-19",
+   "last": "2026-12-21",
+   "n_obs": 4068,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 9.43,
+   "max": 26.71,
+   "security": "SPX Index",
+   "field": "IVOL_MONEYNESS",
+   "overrides": {
+    "IVOL_MATURITY": "MATURITY_720D",
+    "IVOL_MONEYNESS_LEVEL": "MONEY_LVL_150_0"
+   },
+   "role": "iv",
+   "errors": []
+  }
+ },
+ "plausibility_issues": [
+  "SPX_FWD_180D: 1 forwards deviating > 20% from spot",
+  "SPX_FWD_360D: 1 forwards deviating > 20% from spot",
+  "SPX_FWD_540D: 2 forwards deviating > 20% from spot",
+  "SPX_FWD_720D: 2 forwards deviating > 20% from spot"
+ ],
+ "surface_first_dates": {
+  "30D": {
+   "50": "2010-10-19",
+   "60": "2010-10-19",
+   "70": "2010-10-19",
+   "75": "2010-10-19",
+   "80": "2005-01-03",
+   "85": "2010-10-19",
+   "90": "2005-01-03",
+   "95": "2005-01-03",
+   "97.5": "2005-01-03",
+   "100": "2005-01-03",
+   "102.5": "2005-01-03",
+   "105": "2005-01-03",
+   "110": "2005-01-03",
+   "115": "2010-10-19",
+   "120": "2005-01-03",
+   "125": "2010-10-19",
+   "130": "2010-10-19",
+   "140": "2010-10-19",
+   "150": "2010-10-19"
+  },
+  "60D": {
+   "50": "2010-10-19",
+   "60": "2010-10-19",
+   "70": "2010-10-19",
+   "75": "2010-10-19",
+   "80": "2005-01-03",
+   "85": "2010-10-19",
+   "90": "2005-01-03",
+   "95": "2005-01-03",
+   "97.5": "2005-01-03",
+   "100": "2005-01-03",
+   "102.5": "2005-01-03",
+   "105": "2005-01-03",
+   "110": "2005-01-03",
+   "115": "2010-10-19",
+   "120": "2005-01-03",
+   "125": "2010-10-19",
+   "130": "2010-10-19",
+   "140": "2010-10-19",
+   "150": "2010-10-19"
+  },
+  "90D": {
+   "50": "2010-10-19",
+   "60": "2010-10-19",
+   "70": "2010-10-19",
+   "75": "2010-10-19",
+   "80": "2005-01-03",
+   "85": "2010-10-19",
+   "90": "2005-01-03",
+   "95": "2005-01-03",
+   "97.5": "2005-01-03",
+   "100": "2005-01-03",
+   "102.5": "2005-01-03",
+   "105": "2005-01-03",
+   "110": "2005-01-03",
+   "115": "2010-10-19",
+   "120": "2005-01-03",
+   "125": "2010-10-19",
+   "130": "2010-10-19",
+   "140": "2010-10-19",
+   "150": "2010-10-19"
+  },
+  "180D": {
+   "50": "2010-10-19",
+   "60": "2010-10-19",
+   "70": "2010-10-19",
+   "75": "2010-10-19",
+   "80": "2005-01-03",
+   "85": "2010-10-19",
+   "90": "2005-01-03",
+   "95": "2005-01-03",
+   "97.5": "2005-01-03",
+   "100": "2005-01-03",
+   "102.5": "2005-01-03",
+   "105": "2005-01-03",
+   "110": "2005-01-03",
+   "115": "2010-10-19",
+   "120": "2005-01-03",
+   "125": "2010-10-19",
+   "130": "2010-10-19",
+   "140": "2010-10-19",
+   "150": "2010-10-19"
+  },
+  "360D": {
+   "50": "2010-10-19",
+   "60": "2010-10-19",
+   "70": "2010-10-19",
+   "75": "2010-10-19",
+   "80": "2005-01-03",
+   "85": "2010-10-19",
+   "90": "2005-01-03",
+   "95": "2005-01-03",
+   "97.5": "2005-01-03",
+   "100": "2005-01-03",
+   "102.5": "2005-01-03",
+   "105": "2005-01-03",
+   "110": "2005-01-03",
+   "115": "2010-10-19",
+   "120": "2005-01-03",
+   "125": "2010-10-19",
+   "130": "2010-10-19",
+   "140": "2010-10-19",
+   "150": "2010-10-19"
+  },
+  "540D": {
+   "50": "2010-10-19",
+   "60": "2010-10-19",
+   "70": "2010-10-19",
+   "75": "2010-10-19",
+   "80": "2005-01-03",
+   "85": "2010-10-19",
+   "90": "2005-01-03",
+   "95": "2005-01-03",
+   "97.5": "2005-01-03",
+   "100": "2005-01-03",
+   "102.5": "2005-01-03",
+   "105": "2005-01-03",
+   "110": "2005-01-03",
+   "115": "2010-10-19",
+   "120": "2005-01-03",
+   "125": "2010-10-19",
+   "130": "2010-10-19",
+   "140": "2010-10-19",
+   "150": "2010-10-19"
+  },
+  "720D": {
+   "50": "2010-10-19",
+   "60": "2010-10-19",
+   "70": "2010-10-19",
+   "75": "2010-10-19",
+   "80": "2005-06-23",
+   "85": "2010-10-19",
+   "90": "2005-05-18",
+   "95": "2005-05-18",
+   "97.5": "2005-05-18",
+   "100": "2005-05-18",
+   "102.5": "2005-05-18",
+   "105": "2005-05-18",
+   "110": "2005-05-18",
+   "115": "2010-10-19",
+   "120": "2005-06-23",
+   "125": "2010-10-19",
+   "130": "2010-10-19",
+   "140": "2010-10-19",
+   "150": "2010-10-19"
+  }
+ },
+ "surface_pct_valid_over_spx_calendar": {
+  "30D": {
+   "50": 70.4,
+   "60": 70.4,
+   "70": 70.4,
+   "75": 70.4,
+   "80": 95.6,
+   "85": 70.4,
+   "90": 95.6,
+   "95": 95.6,
+   "97.5": 95.6,
+   "100": 95.6,
+   "102.5": 95.6,
+   "105": 95.6,
+   "110": 95.6,
+   "115": 70.4,
+   "120": 95.6,
+   "125": 70.4,
+   "130": 70.4,
+   "140": 70.4,
+   "150": 70.4
+  },
+  "60D": {
+   "50": 70.4,
+   "60": 70.4,
+   "70": 70.4,
+   "75": 70.4,
+   "80": 95.6,
+   "85": 70.4,
+   "90": 95.6,
+   "95": 95.6,
+   "97.5": 95.6,
+   "100": 95.6,
+   "102.5": 95.6,
+   "105": 95.6,
+   "110": 95.6,
+   "115": 70.4,
+   "120": 95.6,
+   "125": 70.4,
+   "130": 70.4,
+   "140": 70.4,
+   "150": 70.4
+  },
+  "90D": {
+   "50": 70.4,
+   "60": 70.4,
+   "70": 70.4,
+   "75": 70.4,
+   "80": 95.6,
+   "85": 70.4,
+   "90": 95.6,
+   "95": 95.6,
+   "97.5": 95.6,
+   "100": 95.6,
+   "102.5": 95.6,
+   "105": 95.6,
+   "110": 95.6,
+   "115": 70.4,
+   "120": 95.6,
+   "125": 70.4,
+   "130": 70.4,
+   "140": 70.4,
+   "150": 70.4
+  },
+  "180D": {
+   "50": 70.4,
+   "60": 70.4,
+   "70": 70.4,
+   "75": 70.4,
+   "80": 95.6,
+   "85": 70.4,
+   "90": 95.6,
+   "95": 95.6,
+   "97.5": 95.6,
+   "100": 95.6,
+   "102.5": 95.6,
+   "105": 95.6,
+   "110": 95.6,
+   "115": 70.4,
+   "120": 95.6,
+   "125": 70.4,
+   "130": 70.4,
+   "140": 70.4,
+   "150": 70.4
+  },
+  "360D": {
+   "50": 70.4,
+   "60": 70.4,
+   "70": 70.4,
+   "75": 70.4,
+   "80": 95.6,
+   "85": 70.4,
+   "90": 95.6,
+   "95": 95.6,
+   "97.5": 95.6,
+   "100": 95.6,
+   "102.5": 95.6,
+   "105": 95.6,
+   "110": 95.6,
+   "115": 70.4,
+   "120": 95.6,
+   "125": 70.4,
+   "130": 70.4,
+   "140": 70.4,
+   "150": 70.4
+  },
+  "540D": {
+   "50": 70.4,
+   "60": 70.4,
+   "70": 70.4,
+   "75": 70.4,
+   "80": 95.6,
+   "85": 70.4,
+   "90": 95.6,
+   "95": 95.6,
+   "97.5": 95.6,
+   "100": 95.6,
+   "102.5": 95.6,
+   "105": 95.6,
+   "110": 95.6,
+   "115": 70.4,
+   "120": 95.6,
+   "125": 70.4,
+   "130": 70.4,
+   "140": 70.4,
+   "150": 70.4
+  },
+  "720D": {
+   "50": 70.4,
+   "60": 70.4,
+   "70": 70.4,
+   "75": 70.4,
+   "80": 93.6,
+   "85": 70.4,
+   "90": 94.0,
+   "95": 94.0,
+   "97.5": 94.0,
+   "100": 94.0,
+   "102.5": 94.0,
+   "105": 94.0,
+   "110": 94.0,
+   "115": 70.4,
+   "120": 93.6,
+   "125": 70.4,
+   "130": 70.4,
+   "140": 70.4,
+   "150": 70.4
+  }
+ },
+ "alternative_fields": {
+  "SPX Index|6MTH_IMPVOL_90.0%MNY_DF|{}": {
+   "first": "2005-01-03",
+   "last": "2026-12-21",
+   "n_obs": 5527,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 10.3073,
+   "max": 58.4029,
+   "errors": []
+  },
+  "SPX Index|12MTH_IMPVOL_90.0%MNY_DF|{}": {
+   "first": "2005-01-03",
+   "last": "2026-12-21",
+   "n_obs": 5527,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 12.5174,
+   "max": 51.1504,
+   "errors": []
+  },
+  "SPX Index|3MTH_IMPVOL_80%MNY_DF|{}": {
+   "first": "2005-01-03",
+   "last": "2026-12-21",
+   "n_obs": 5527,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 11.2579,
+   "max": 76.9986,
+   "errors": []
+  },
+  "SPX Index|IVOL_DELTA|{\"IVOL_MATURITY\": \"MATURITY_180D\", \"IVOL_DELTA_LEVEL\": \"DELTA_LVL_25\", \"IVOL_DELTA_PUT_OR_CALL\": \"IVOL_PUT\"}": {
+   "first": "2005-01-03",
+   "last": "2026-12-21",
+   "n_obs": 5527,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 10.31,
+   "max": 61.73,
+   "errors": []
+  },
+  "SPX Index|EQY_DVD_YLD_12M|{}": {
+   "first": "2004-01-01",
+   "last": "2026-12-21",
+   "n_obs": 5993,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 1.045,
+   "max": 4.0667,
+   "errors": []
+  },
+  "SPX Index|BEST_DIV_YLD|{}": {
+   "first": "2006-01-25",
+   "last": "2026-12-21",
+   "n_obs": 5454,
+   "pct_valid_in_range": 100.0,
+   "longest_gap_trading_days": 0,
+   "min": 1.0925,
+   "max": 3.7694,
+   "errors": []
+  }
+ },
+ "listed_options": {
+  "reference": {
+   "SPX US 12/20/24 P5000 Index": {
+    "OPT_STRIKE_PX": "5000.000000",
+    "OPT_EXPIRE_DT": "2024-12-20",
+    "OPT_CONT_SIZE": "100.000000",
+    "OPT_EXER_TYP": "European",
+    "OPT_PUT_CALL": "Put",
+    "CRNCY": "USD",
+    "OPT_UNDL_TICKER": "SPX"
+   },
+   "SPX US 12/15/23 P3800 Index": {
+    "OPT_STRIKE_PX": "3800.000000",
+    "OPT_EXPIRE_DT": "2023-12-15",
+    "OPT_CONT_SIZE": "100.000000",
+    "OPT_EXER_TYP": "European",
+    "OPT_PUT_CALL": "Put",
+    "CRNCY": "USD",
+    "OPT_UNDL_TICKER": "SPX"
+   },
+   "SPX US 06/21/24 P4700 Index": {
+    "OPT_STRIKE_PX": "4700.000000",
+    "OPT_EXPIRE_DT": "2024-06-21",
+    "OPT_CONT_SIZE": "100.000000",
+    "OPT_EXER_TYP": "European",
+    "OPT_PUT_CALL": "Put",
+    "CRNCY": "USD",
+    "OPT_UNDL_TICKER": "SPX"
+   },
+   "SPX US 12/16/22 P3500 Index": {
+    "OPT_STRIKE_PX": "3500.000000",
+    "OPT_EXPIRE_DT": "2022-12-16",
+    "OPT_CONT_SIZE": "100.000000",
+    "OPT_EXER_TYP": "European",
+    "OPT_PUT_CALL": "Put",
+    "CRNCY": "USD",
+    "OPT_UNDL_TICKER": "SPX"
+   },
+   "SPX US 06/18/21 P3400 Index": {
+    "OPT_STRIKE_PX": "3400.000000",
+    "OPT_EXPIRE_DT": "2021-06-18",
+    "OPT_CONT_SIZE": "100.000000",
+    "OPT_EXER_TYP": "European",
+    "OPT_PUT_CALL": "Put",
+    "CRNCY": "USD",
+    "OPT_UNDL_TICKER": "SPX"
+   },
+   "SPX US 12/18/20 P2800 Index": {
+    "OPT_STRIKE_PX": "2800.000000",
+    "OPT_EXPIRE_DT": "2020-12-18",
+    "OPT_CONT_SIZE": "100.000000",
+    "OPT_EXER_TYP": "European",
+    "OPT_PUT_CALL": "Put",
+    "CRNCY": "USD",
+    "OPT_UNDL_TICKER": "SPX"
+   },
+   "SPX US 12/19/25 P5400 Index": {
+    "OPT_STRIKE_PX": "5400.000000",
+    "OPT_EXPIRE_DT": "2025-12-19",
+    "OPT_CONT_SIZE": "100.000000",
+    "OPT_EXER_TYP": "European",
+    "OPT_PUT_CALL": "Put",
+    "CRNCY": "USD",
+    "OPT_UNDL_TICKER": "SPX"
+   },
+   "SPX US 06/20/25 P4800 Index": {
+    "OPT_STRIKE_PX": "4800.000000",
+    "OPT_EXPIRE_DT": "2025-06-20",
+    "OPT_CONT_SIZE": "100.000000",
+    "OPT_EXER_TYP": "European",
+    "OPT_PUT_CALL": "Put",
+    "CRNCY": "USD",
+    "OPT_UNDL_TICKER": "SPX"
+   }
+  },
+  "reference_errors": [],
+  "comparisons": {
+   "SPX US 12/20/24 P5000 Index": {
+    "strike": 5000.0,
+    "expiry": "2024-12-20",
+    "n_days": 248,
+    "n_priced": 248,
+    "moneyness_range": [
+     0.821,
+     1.066
+    ],
+    "mean_listed_mid": 108.0838306451613,
+    "mean_error_points": -3.5812865415900035,
+    "mean_abs_error_points": 3.718860301330124,
+    "mean_abs_rel_error": 0.07844481667842712,
+    "mean_iv_diff_vol_pts": -0.5688780241258264,
+    "pct_within_bid_ask": 0.10080645161290322,
+    "mean_listed_half_spread_pct_mid": 0.017212422391984998,
+    "status_counts": {
+     "INTERPOLATED": 232,
+     "CONTROLLED_EXTRAPOLATION": 16
+    }
+   },
+   "SPX US 12/15/23 P3800 Index": {
+    "strike": 3800.0,
+    "expiry": "2023-12-15",
+    "n_days": 247,
+    "n_priced": 247,
+    "moneyness_range": [
+     0.825,
+     1.004
+    ],
+    "mean_listed_mid": 89.214008097166,
+    "mean_error_points": -0.45561706530958307,
+    "mean_abs_error_points": 1.3361458116052067,
+    "mean_abs_rel_error": 0.07454269220453748,
+    "mean_iv_diff_vol_pts": -0.5198506186135591,
+    "pct_within_bid_ask": 0.31983805668016196,
+    "mean_listed_half_spread_pct_mid": 0.023732388439623338,
+    "status_counts": {
+     "INTERPOLATED": 231,
+     "CONTROLLED_EXTRAPOLATION": 16
+    }
+   },
+   "SPX US 06/21/24 P4700 Index": {
+    "strike": 4700.0,
+    "expiry": "2024-06-21",
+    "n_days": 248,
+    "n_priced": 248,
+    "moneyness_range": [
+     0.865,
+     1.142
+    ],
+    "mean_listed_mid": 164.88512096774195,
+    "mean_error_points": -3.0109464706259117,
+    "mean_abs_error_points": 3.605327713199549,
+    "mean_abs_rel_error": 0.06513888008759144,
+    "mean_iv_diff_vol_pts": -0.6045687617848359,
+    "pct_within_bid_ask": 0.22580645161290322,
+    "mean_listed_half_spread_pct_mid": 0.01926767497622651,
+    "status_counts": {
+     "INTERPOLATED": 232,
+     "CONTROLLED_EXTRAPOLATION": 16
+    }
+   },
+   "SPX US 12/16/22 P3500 Index": {
+    "strike": 3500.0,
+    "expiry": "2022-12-16",
+    "n_days": 248,
+    "n_priced": 247,
+    "moneyness_range": [
+     0.73,
+     0.978
+    ],
+    "mean_listed_mid": 94.4004048582996,
+    "mean_error_points": -1.2559968129550965,
+    "mean_abs_error_points": 1.7590479598489774,
+    "mean_abs_rel_error": 0.05602812408366387,
+    "mean_iv_diff_vol_pts": -0.6058526347498108,
+    "pct_within_bid_ask": 0.27125506072874495,
+    "mean_listed_half_spread_pct_mid": 0.01489524175190607,
+    "status_counts": {
+     "INTERPOLATED": 231,
+     "CONTROLLED_EXTRAPOLATION": 16,
+     "INVALID": 1
+    }
+   },
+   "SPX US 06/18/21 P3400 Index": {
+    "strike": 3400.0,
+    "expiry": "2021-06-18",
+    "n_days": 247,
+    "n_priced": 247,
+    "moneyness_range": [
+     0.8,
+     1.13
+    ],
+    "mean_listed_mid": 175.58817813765182,
+    "mean_error_points": -0.19683036232458975,
+    "mean_abs_error_points": 1.0563449794154067,
+    "mean_abs_rel_error": 0.04997991609987908,
+    "mean_iv_diff_vol_pts": -0.5309425129664662,
+    "pct_within_bid_ask": 0.6477732793522267,
+    "mean_listed_half_spread_pct_mid": 0.018553043507815142,
+    "status_counts": {
+     "INTERPOLATED": 231,
+     "CONTROLLED_EXTRAPOLATION": 16
+    }
+   },
+   "SPX US 12/18/20 P2800 Index": {
+    "strike": 2800.0,
+    "expiry": "2020-12-18",
+    "n_days": 249,
+    "n_priced": 249,
+    "moneyness_range": [
+     0.756,
+     1.251
+    ],
+    "mean_listed_mid": 126.57738955823294,
+    "mean_error_points": -1.995071326493385,
+    "mean_abs_error_points": 2.5497442774153836,
+    "mean_abs_rel_error": 0.06908988165336381,
+    "mean_iv_diff_vol_pts": -1.1051962400561817,
+    "pct_within_bid_ask": 0.22088353413654618,
+    "mean_listed_half_spread_pct_mid": 0.017822325428243233,
+    "status_counts": {
+     "INTERPOLATED": 233,
+     "CONTROLLED_EXTRAPOLATION": 16
+    }
+   },
+   "SPX US 12/19/25 P5400 Index": {
+    "strike": 5400.0,
+    "expiry": "2025-12-19",
+    "n_days": 245,
+    "n_priced": 245,
+    "moneyness_range": [
+     0.784,
+     1.084
+    ],
+    "mean_listed_mid": 112.96514285714285,
+    "mean_error_points": -3.350757842726285,
+    "mean_abs_error_points": 3.5381768217950302,
+    "mean_abs_rel_error": 0.07847167131000482,
+    "mean_iv_diff_vol_pts": -0.46699572117569216,
+    "pct_within_bid_ask": 0.08163265306122448,
+    "mean_listed_half_spread_pct_mid": 0.02405823365854678,
+    "status_counts": {
+     "INTERPOLATED": 230,
+     "CONTROLLED_EXTRAPOLATION": 15
+    }
+   },
+   "SPX US 06/20/25 P4800 Index": {
+    "strike": 4800.0,
+    "expiry": "2025-06-20",
+    "n_days": 247,
+    "n_priced": 247,
+    "moneyness_range": [
+     0.781,
+     0.963
+    ],
+    "mean_listed_mid": 57.267570850202425,
+    "mean_error_points": -0.9969696664147952,
+    "mean_abs_error_points": 1.33369513398236,
+    "mean_abs_rel_error": 0.06580959476848461,
+    "mean_iv_diff_vol_pts": -0.45714784452305984,
+    "pct_within_bid_ask": 0.3360323886639676,
+    "mean_listed_half_spread_pct_mid": 0.028481127656043208,
+    "status_counts": {
+     "INTERPOLATED": 231,
+     "CONTROLLED_EXTRAPOLATION": 16
+    }
+   }
+  }
+ },
+ "recommendation": [
+  "Use Bloomberg IVOL_MONEYNESS constant-maturity smiles (30D-720D, spot moneyness grid) with IVOL_IMPLIED_FORWARD forwards as the historical surface (Black-76 on the forward).",
+  "Deep OTM wing (50-75% moneyness) history starts 2010-10-19; before that the reliable strike domain is narrower and short-strike optimisation is bounded by the grid floor.",
+  "Synthetic vs listed SPX put mids: median mean-absolute relative error 6.7% across 8 expired contracts \u2014 use conservative transaction costs and treat results as synthetic.",
+  "Listed-option history (PX_BID/PX_ASK of expired contracts) is available and suitable for a future listed-option pricing engine and validation; the V1 strategy remains a synthetic backtest."
+ ]
+}
