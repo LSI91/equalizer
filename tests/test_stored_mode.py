@@ -1,0 +1,347 @@
+"""Stored-data mode: offline enforcement, dataset manifests, live/stored parity and session isolation."""
+
+import datetime as dt
+import json
+import os
+import shutil
+import socket
+import sqlite3
+import threading
+from contextlib import closing
+
+import pandas as pd
+import pytest
+
+from helpers import PortfolioHelpers as ph
+from helpers import data_cache, demo_dataset, peers, price_store, refdata, runtime, ui, user_data
+from helpers import dataset as ds
+from helpers import equalizer_context as ec
+from helpers import market_data as md_mod
+from helpers import overlays as ov
+from helpers import params as P
+
+AS_OF = "2025-06-30"
+
+
+@pytest.fixture(scope="session")
+def demo_root(tmp_path_factory):
+    root = tmp_path_factory.mktemp("datasets") / "demo"
+    demo_dataset.build(str(root), AS_OF)
+    return str(root)
+
+
+@pytest.fixture
+def stored(monkeypatch, tmp_path, demo_root):
+    monkeypatch.setenv("EQUALIZER_DATA_MODE", "stored")
+    monkeypatch.setenv("EQUALIZER_DATASET_DIR", demo_root)
+    monkeypatch.setenv("EQUALIZER_WORKSPACE_ROOT", str(tmp_path / "workspaces"))
+    return demo_root
+
+
+def _seed_portfolios(root):
+    return os.path.join(root, "seed", "uploads", "portfolios")
+
+
+def _run_pipeline(positions, values):
+    today = pd.Timestamp(AS_OF)
+    md = ec.load_market(positions, values, today=today)
+    ctx = ec.analyse(md, positions, values, today=today)
+    return md, ctx, ec.recommend(ctx)
+
+
+# ---------------------------------------------------------------------------
+# Offline enforcement
+# ---------------------------------------------------------------------------
+
+def test_stored_mode_runs_the_full_pipeline_without_network(stored, tmp_path, monkeypatch):
+    def no_network(*args, **kwargs):
+        raise AssertionError("stored mode attempted a network connection")
+
+    monkeypatch.setattr(socket.socket, "connect", no_network)
+    monkeypatch.setattr(socket, "create_connection", no_network)
+    with runtime.use_workspace(str(tmp_path / "ws")):
+        assert runtime.is_stored()
+        assert runtime.today() == pd.Timestamp(AS_OF)
+        assert ph.blpapi is None
+        with pytest.raises(ImportError):
+            import yfinance  # noqa: F401
+        with pytest.raises(runtime.OfflineDataError):
+            ph.fetch_data_from_yahoo(["ZNVL US Equity"], "2025-01-01", AS_OF)
+        assert ui.bloomberg_reachable() is False
+        assert data_cache.bloomberg_session() is None
+
+        positions = ph.concatenate_portfolio_csvs()
+        assert set(positions["Portfolio"].str.split(", ").explode()) == {"DEMO01", "DEMO02"}
+        md, ctx, eng = _run_pipeline(positions, P.defaults())
+    assert md.as_of == AS_OF
+    assert md.history["PX_LAST"].index.max() == pd.Timestamp(AS_OF)
+    assert ctx["signals"]["Score"].notna().all()
+    assert ctx["signals"]["Peer signals available"].gt(0).any()
+    assert not eng["trades"].empty
+
+
+def test_stored_mode_never_writes_to_the_shared_dataset(stored, tmp_path):
+    before = {name: os.path.getmtime(os.path.join(stored, name)) for name in ("market.db", "overlay_market_data.db")}
+    with runtime.use_workspace(str(tmp_path / "ws")):
+        with pytest.raises(sqlite3.OperationalError):
+            refdata.record_values({"ZNVL US Equity": {"PX_LAST": 1.0}})
+        out = price_store.get_history_panel(["ZNVL US Equity", "UNKNOWN Equity"], "2025-06-01", AS_OF,
+                                            fetch_fn=lambda *a: pytest.fail("stored mode fetched"))
+    assert list(out.columns) == ["ZNVL US Equity"]
+    assert before == {name: os.path.getmtime(os.path.join(stored, name)) for name in before}
+    assert ds.validate(stored) == []
+
+
+# ---------------------------------------------------------------------------
+# Dataset manifest
+# ---------------------------------------------------------------------------
+
+def _tiny_dataset(root, as_of="2025-06-30", last_obs="2025-06-30", provenance=None):
+    os.makedirs(root, exist_ok=True)
+    with closing(price_store.connect(os.path.join(root, "market.db"))) as conn, conn:
+        conn.execute("INSERT INTO price_history VALUES ('X Index', 'X Index', 'PX_LAST', ?, 1.0, 'now')", (last_obs,))
+    prov = provenance or {"source": "synthetic", "license": "CC0-1.0", "redistribution": "unrestricted"}
+    ds.write_manifest(root, dataset_id="t", version="1", as_of=as_of, provenance=prov,
+                      files={"market_db": "market.db"}, seed=None)
+    return root
+
+
+def test_manifest_records_coverage_and_validates(tmp_path, demo_root):
+    root = _tiny_dataset(str(tmp_path / "ok"))
+    assert ds.validate(root) == []
+    m = json.load(open(os.path.join(demo_root, ds.MANIFEST), encoding="utf-8"))
+    assert m["as_of"] == AS_OF and m["provenance"]["source"] == "synthetic"
+    assert m["coverage"]["price_history"]["PX_LAST"]["last"] == AS_OF
+    assert m["coverage"]["identifier_map"] > 0 and m["coverage"]["overlay"]["series"] > 100
+
+
+def test_manifest_rejects_tampering_missing_tables_and_lookahead(tmp_path):
+    tampered = _tiny_dataset(str(tmp_path / "tampered"))
+    with sqlite3.connect(os.path.join(tampered, "market.db")) as conn:
+        conn.execute("UPDATE price_history SET value = 2.0")
+    assert any("sha256" in e for e in ds.validate(tampered))
+
+    missing = _tiny_dataset(str(tmp_path / "missing"))
+    with sqlite3.connect(os.path.join(missing, "market.db")) as conn:
+        conn.execute("DROP TABLE identifier_map")
+    assert any("identifier_map" in e for e in ds.validate(missing, verify_checksums=False))
+
+    ahead = _tiny_dataset(str(tmp_path / "ahead"), as_of="2025-06-27", last_obs="2025-06-30")
+    assert any("after as_of" in e for e in ds.validate(ahead))
+    with pytest.raises(ds.DatasetError):
+        ds.load(ahead)
+
+
+def test_cloud_refuses_bloomberg_data_without_redistribution_approval(tmp_path):
+    bbg = {"source": "bloomberg", "license": "Bloomberg terminal", "redistribution": "internal-only"}
+    root = _tiny_dataset(str(tmp_path / "bbg"), provenance=bbg)
+    assert ds.validate(root, cloud=False) == []
+    assert any("redistribution" in e for e in ds.validate(root, cloud=True))
+
+
+def test_export_turns_a_live_cache_into_a_point_in_time_internal_dataset(tmp_path, capsys):
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(
+        "export_dataset", os.path.join(runtime.REPO_DIR, "tools", "export_dataset.py"))
+    exporter = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(exporter)
+
+    live = str(tmp_path / "portviz.db")  # an older live cache: price_history only, no snapshot tables yet
+    with closing(sqlite3.connect(live)) as conn, conn:
+        conn.execute("CREATE TABLE price_history (identifier TEXT, bbg_ticker TEXT, field TEXT, date TEXT, "
+                     "value REAL, fetched_at TEXT, PRIMARY KEY (identifier, field, date))")
+        conn.executemany("INSERT INTO price_history VALUES ('X Index', 'X Index', 'PX_LAST', ?, 1.0, 'now')",
+                         [("2019-01-02",), ("2025-06-30",), ("2025-07-01",)])
+    out = str(tmp_path / "desk")
+    m = exporter.export(out, market_db=live, overlay_db=None, as_of="2025-06-30", history_years=5,
+                        dataset_id="desk", version=None, source="bloomberg", redistribution="internal-only",
+                        license_text="internal")
+
+    assert "reference_snapshot is empty" in capsys.readouterr().out
+    assert m["seed"] is None and m["coverage"]["price_history"]["PX_LAST"] == {
+        "identifiers": 1, "first": "2025-06-30", "last": "2025-06-30", "observations": 1}
+    assert ds.validate(out, cloud=False) == []
+    assert any("redistribution" in e for e in ds.validate(out, cloud=True))
+    with closing(sqlite3.connect(live)) as conn:
+        assert conn.execute("SELECT COUNT(*) FROM price_history").fetchone()[0] == 3  # source untouched
+
+
+# ---------------------------------------------------------------------------
+# Live / stored parity
+# ---------------------------------------------------------------------------
+
+def test_live_and_stored_modes_produce_identical_analytics(demo_root, tmp_path, monkeypatch):
+    """Live mode over a store holding the dataset's data must match stored mode exactly."""
+    portfolios = _seed_portfolios(demo_root)
+    values = P.defaults()
+    live_db = str(tmp_path / "live.db")
+    shutil.copy(os.path.join(demo_root, "market.db"), live_db)
+
+    with monkeypatch.context() as m:
+        # Bloomberg "answers" with what was recorded; history fetches return nothing new.
+        m.setattr(price_store, "DB_PATH", live_db)
+        m.setattr(ph, "blpapi", None)
+        m.setattr(ph, "default_etf_dir", lambda: str(tmp_path / "etf"))
+        for name in refdata.ROUTED:
+            m.setattr(ph, name, refdata.SERVE[name])
+        m.setattr(md_mod, "fetch_bbg_history", lambda *a, **k: {})
+        m.setattr(peers, "fetch_bbg_peers", lambda *a, **k: {})
+        live_positions = ph.concatenate_portfolio_csvs(path=portfolios)
+        live = _run_pipeline(live_positions, values)
+
+    monkeypatch.setenv("EQUALIZER_DATA_MODE", "stored")
+    monkeypatch.setenv("EQUALIZER_DATASET_DIR", demo_root)
+    with runtime.use_workspace(str(tmp_path / "ws")):
+        stored_positions = ph.concatenate_portfolio_csvs()
+        stored = _run_pipeline(stored_positions, values)
+
+    pd.testing.assert_frame_equal(live_positions, stored_positions)
+    for field, panel in live[0].history.items():
+        pd.testing.assert_frame_equal(panel, stored[0].history[field], obj=field)
+    assert live[0].peer_groups == stored[0].peer_groups
+    for key in ("holdings", "signals", "vol", "cov", "factor_betas"):
+        pd.testing.assert_frame_equal(live[1][key], stored[1][key], obj=key)
+    pd.testing.assert_frame_equal(live[2]["trades"], stored[2]["trades"])
+
+
+def test_recorded_bloomberg_responses_are_served_back_in_stored_mode(tmp_path, monkeypatch):
+    root = str(tmp_path / "recorded")
+    os.makedirs(root)
+    db = os.path.join(root, "market.db")
+    live = pd.DataFrame({"Ticker": ["AAPL US Equity"], "PE_RATIO": [31.5], "CRNCY": ["USD"],
+                         "EXPECTED_REPORT_DT": [dt.date(2025, 7, 31)]})
+    monkeypatch.setenv("EQUALIZER_RECORD_SNAPSHOTS", "1")
+    monkeypatch.setattr(price_store, "DB_PATH", db)
+    monkeypatch.setattr(ph, "blpapi", object())  # recording requires a Bloomberg client
+    wrapped = refdata.route("get_bbg_reference_fields", lambda tickers, fields: live)
+    assert wrapped(["AAPL US Equity"], ["PE_RATIO", "CRNCY", "EXPECTED_REPORT_DT"]) is live
+    refdata.route("get_full_bbg_tickers_from_isins", lambda ids: ["AAPL US Equity"])(["US0378331005"])
+    with closing(price_store.connect(db)) as conn, conn:
+        conn.execute("INSERT INTO price_history VALUES ('AAPL US Equity', 'AAPL US Equity', 'PX_LAST', ?, 200.0, 'n')",
+                     (AS_OF,))
+    ds.write_manifest(root, dataset_id="rec", version="1", as_of=AS_OF, files={"market_db": "market.db"}, seed=None,
+                      provenance={"source": "bloomberg", "license": "internal", "redistribution": "internal-only"})
+
+    monkeypatch.setenv("EQUALIZER_DATA_MODE", "stored")
+    monkeypatch.setenv("EQUALIZER_DATASET_DIR", root)
+    served = ph.get_bbg_reference_fields(["AAPL US Equity"], ["PE_RATIO", "CRNCY", "EXPECTED_REPORT_DT", "PX_LAST"])
+    assert served.iloc[0].to_dict() == {"Ticker": "AAPL US Equity", "PE_RATIO": 31.5, "CRNCY": "USD",
+                                        "EXPECTED_REPORT_DT": "2025-07-31", "PX_LAST": 200.0}
+    assert ph.get_full_bbg_tickers_from_isins(["US0378331005", "XS0000000000"]) == ["AAPL US Equity", "XS0000000000"]
+
+
+def test_unavailable_fund_type_lookup_keeps_saved_etf_list(tmp_path, monkeypatch, demo_root):
+    etf_dir = tmp_path / "etf"
+    etf_dir.mkdir()
+    (etf_dir / "etf_tickers.csv").write_text("Ticker;FUND_TYP\nZTEC US Equity;ETF\n", encoding="utf-8")
+    monkeypatch.setattr(ph, "default_etf_dir", lambda: str(etf_dir))
+    monkeypatch.setattr(ph, "get_full_bbg_tickers_from_isins", lambda ids: list(ids))
+    monkeypatch.setattr(ph, "get_fund_type", lambda tickers, fields=None: pd.DataFrame(
+        {"Ticker": tickers, "FUND_TYP": [pd.NA] * len(tickers)}))
+    assert not ph.concatenate_portfolio_csvs(path=_seed_portfolios(demo_root)).empty
+    assert (etf_dir / "etf_tickers.csv").read_text(encoding="utf-8") == "Ticker;FUND_TYP\nZTEC US Equity;ETF\n"
+
+
+# ---------------------------------------------------------------------------
+# Per-session workspaces and user data
+# ---------------------------------------------------------------------------
+
+def test_concurrent_sessions_have_isolated_user_data(stored, tmp_path):
+    barrier = threading.Barrier(2)
+    results, errors = {}, []
+
+    def session(name, weeks, drop):
+        try:
+            with runtime.use_workspace(str(tmp_path / name)):
+                files = ph.list_portfolio_files()
+                barrier.wait()
+                values = P.defaults()
+                values["risk.lookback_weeks"] = weeks
+                P.save(values)
+                if drop:
+                    user_data.delete_portfolio(next(f for f in files if f.startswith("DEMO02")))
+                ov.save(ov.from_records([{"Underlying": f"{name} US Equity"}]))
+                barrier.wait()
+                positions = data_cache.load_positions()
+                results[name] = (P.load()["risk.lookback_weeks"], ph.list_portfolio_files(),
+                                 sorted(positions["Portfolio"].unique()), list(ov.load()["Underlying"]))
+        except Exception as exc:  # surfaced below
+            errors.append(exc)
+            barrier.abort()
+
+    threads = [threading.Thread(target=session, args=("alice", 52, True)),
+               threading.Thread(target=session, args=("bob", 78, False))]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert not errors, errors
+    assert results["alice"][0] == 52 and results["bob"][0] == 78
+    assert [f[:6] for f in results["alice"][1]] == ["DEMO01"]
+    assert [f[:6] for f in results["bob"][1]] == ["DEMO01", "DEMO02"]
+    assert "DEMO02" not in " ".join(results["alice"][2]) and "DEMO02" in " ".join(results["bob"][2])
+    assert results["alice"][3] == ["alice US Equity"] and results["bob"][3] == ["bob US Equity"]
+
+
+def test_portfolio_upload_validation(stored, tmp_path):
+    seed = _seed_portfolios(stored)
+    data = open(os.path.join(seed, os.listdir(seed)[0]), "rb").read()
+    with runtime.use_workspace(str(tmp_path / "ws")):
+        name, rows = user_data.save_portfolio_upload("123456_01.07.2025.xlsx", data)
+        assert rows > 0 and name in ph.list_portfolio_files()
+        with pytest.raises(ValueError, match="Cannot read"):
+            user_data.save_portfolio_upload("broken.xlsx", b"not a workbook")
+        with pytest.raises(ValueError, match="file name"):
+            user_data.save_portfolio_upload("bad;name.xlsx", data)
+        assert "broken.xlsx" not in ph.list_portfolio_files()
+        assert not [f for f in os.listdir(ph.default_portfolios_dir()) if f.endswith(".part")]
+
+
+def test_configuration_bundle_round_trip(stored, tmp_path):
+    from helpers.put_spread_overlay import config as overlay_config
+
+    with runtime.use_workspace(str(tmp_path / "ws")):
+        values = P.defaults()
+        values["risk.lookback_weeks"] = 60
+        P.save(values)
+        ov.save(ov.from_records([{"Underlying": "ZNVL US Equity", "Quantity": 3}]))
+        overlay_config.save_named_config(overlay_config.StrategyConfig(), "mine")
+        bundle = user_data.export_bundle()
+        runtime.reset_workspace()
+        assert P.load()["risk.lookback_weeks"] != 60 and ov.load().empty
+        written = user_data.apply_bundle(user_data.parse_bundle(bundle))
+        assert len(written) == 3
+        assert P.load()["risk.lookback_weeks"] == 60
+        assert list(ov.load()["Underlying"]) == ["ZNVL US Equity"]
+        assert overlay_config.list_named_configs() == ["mine"]
+    with pytest.raises(ValueError, match="format"):
+        user_data.parse_bundle(b'{"format": "other"}')
+
+
+# ---------------------------------------------------------------------------
+# App smoke test (every page, stored mode)
+# ---------------------------------------------------------------------------
+
+def test_every_page_renders_in_stored_mode(stored, monkeypatch):
+    from streamlit.testing.v1 import AppTest
+    from streamlit.util import calc_hash
+
+    def no_network(*args, **kwargs):
+        raise AssertionError("stored mode attempted a network connection")
+
+    monkeypatch.setattr(socket, "create_connection", no_network)
+    app = AppTest.from_file("streamlit_app.py", default_timeout=180).run()
+    assert not app.exception
+    assert any("Stored data as of" in str(m.value) for m in app.markdown)
+    app.button(key="daily_refresh").click().run()
+    assert not app.exception
+    for path in ("recommendations", "risk", "vol", "overlays", "decisions", "parameters", "data", "trade-entry",
+                 "pre-trade", "portfolio-analysis", "attribution", "scenario", "put-spread-overlay"):
+        app._page_hash = calc_hash(path)
+        app.run()
+        assert not app.exception, (path, app.exception)
+        load = [b for b in app.button if str(b.key).startswith("eq_load_")]
+        if load and not load[0].disabled:
+            load[0].click().run()
+            assert not app.exception, (path, app.exception)

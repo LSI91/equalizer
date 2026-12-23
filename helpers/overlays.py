@@ -17,6 +17,7 @@ from . import alternatives as alt_mod
 from . import market_data as md_mod
 from . import options as opt
 from . import params as P
+from . import runtime
 
 _BASE_DIR = os.path.dirname(os.path.dirname(__file__))
 OVERLAYS_PATH = os.path.join(_BASE_DIR, "config", "overlays.json")
@@ -32,7 +33,7 @@ def empty_frame() -> pd.DataFrame:
 
 
 def load(path: str | None = None) -> pd.DataFrame:
-    path = path or OVERLAYS_PATH
+    path = path or runtime.user_path("overlays", OVERLAYS_PATH)
     if not os.path.exists(path):
         return empty_frame()
     try:
@@ -43,10 +44,25 @@ def load(path: str | None = None) -> pd.DataFrame:
     return clean(pd.DataFrame(rows))
 
 
+def to_records(df: pd.DataFrame) -> list[dict]:
+    """JSON-ready rows (the overlays.json format)."""
+    return clean(df).astype(object).where(lambda x: x.notna(), None).to_dict(orient="records")
+
+
+def from_records(rows) -> pd.DataFrame:
+    """Parse rows in the overlays.json format; raises ValueError when the payload is not a list of objects."""
+    if not isinstance(rows, list) or not all(isinstance(r, dict) for r in rows):
+        raise ValueError("An overlay book is a JSON list of row objects.")
+    unknown = sorted({k for r in rows for k in r} - set(COLUMNS))
+    if unknown:
+        raise ValueError(f"Unknown overlay columns: {', '.join(unknown)}")
+    return clean(pd.DataFrame(rows))
+
+
 def save(df: pd.DataFrame, path: str | None = None) -> str:
-    path = path or OVERLAYS_PATH
+    path = path or runtime.user_path("overlays", OVERLAYS_PATH)
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    rows = clean(df).astype(object).where(lambda x: x.notna(), None).to_dict(orient="records")
+    rows = to_records(df)
     with open(path, "w", encoding="utf-8") as fh:
         json.dump(rows, fh, indent=2, ensure_ascii=False, default=str)
     return path
@@ -83,7 +99,7 @@ def _row_legs(r: pd.Series, mkt: opt.MarketInputs, today: pd.Timestamp):
 
 def to_items(df: pd.DataFrame, h: pd.DataFrame, md: md_mod.MarketData, values: dict, today=None) -> list:
     """Overlay rows as items (legs + market inputs) for guardrails and stress."""
-    today = pd.Timestamp(today or pd.Timestamp.today())
+    today = pd.Timestamp(today or runtime.today(normalize=False))
     items = []
     for _, r in clean(df).iterrows():
         mkt = alt_mod.market_inputs(h, md, r["Underlying"], values)
@@ -101,7 +117,7 @@ def to_items(df: pd.DataFrame, h: pd.DataFrame, md: md_mod.MarketData, values: d
 
 
 def monitor(df: pd.DataFrame, h: pd.DataFrame, md: md_mod.MarketData, values: dict, today=None) -> pd.DataFrame:
-    today = pd.Timestamp(today or pd.Timestamp.today())
+    today = pd.Timestamp(today or runtime.today(normalize=False))
     roll_dte = int(P.get(values, "roll.dte"))
     d_hi = float(P.get(values, "roll.delta_high"))
     d_lo = float(P.get(values, "roll.delta_low"))

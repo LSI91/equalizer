@@ -11,7 +11,7 @@ import numpy as np
 import pandas as pd
 
 from . import market_data as md_mod
-from . import params as P
+from . import params as P, runtime
 
 COLUMNS = [
     "IV 1M", "IV 3M", "IV 6M", "Put skew 3M", "Call skew 3M", "Skew 90-110 3M", "Term slope 6M-1M",
@@ -59,7 +59,7 @@ def classify_regime(iv_pct: float, skew_pct: float, liquid: bool, values: dict) 
 
 
 def vol_table(md: md_mod.MarketData, tickers, values: dict, today=None) -> pd.DataFrame:
-    today = pd.Timestamp(today or pd.Timestamp.today())
+    today = pd.Timestamp(today or runtime.today(normalize=False))
     snap = md.snapshot
     years = int(P.get(values, "vol.history_years"))
     start = today - pd.DateOffset(years=years)

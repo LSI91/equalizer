@@ -20,6 +20,7 @@ import streamlit as st
 
 from . import analytics as an
 from . import batch
+from .. import runtime
 from . import bloomberg as bbg
 from . import diagnostics as dg
 from .benchmarks import BENCHMARKS, run_benchmarks
@@ -31,7 +32,8 @@ from .config import (
 )
 from .engine import config_hash, run_backtest
 from .market_data import (
-    CASH_RATE_TICKERS, EARLIEST_SURFACE_DATE, MarketDataCache, SeriesSpec, cache_completeness,
+    DEFAULT_DB_PATH,
+    CASH_RATE_TICKERS, DEFAULT_DB_PATH, EARLIEST_SURFACE_DATE, MarketDataCache, SeriesSpec, cache_completeness,
     last_completed_session, load_market_data, series_catalog, update_cache,
 )
 from .portfolio_integration import build_portfolio_inputs, index_cumulative_returns
@@ -63,8 +65,13 @@ def _set(name, value):
 
 
 @st.cache_resource(show_spinner=False)
+def _cache_at(path: str) -> MarketDataCache:
+    return MarketDataCache(path)
+
+
 def _cache() -> MarketDataCache:
-    return MarketDataCache()
+    # Stored mode: shared read-only dataset file, or an empty per-session file when the dataset has none.
+    return _cache_at(runtime.overlay_db_path(DEFAULT_DB_PATH))
 
 
 def _cache_version(cache: MarketDataCache) -> int:
@@ -486,9 +493,10 @@ def _market_data_panel(cfg: StrategyConfig, pf_src: dict | None) -> tuple[dt.dat
         st.dataframe(comp, hide_index=True, width="stretch")
         st.dataframe(cache.fetch_log(100), hide_index=True, width="stretch")
     c1, c2, c3 = st.columns([1, 1, 2])
-    refresh = c2.checkbox("Force refresh (re-download range)", key=K + "refresh",
+    stored = runtime.is_stored()
+    refresh = c2.checkbox("Force refresh (re-download range)", key=K + "refresh", disabled=stored,
                           help="Invalid or empty responses never overwrite cached observations.")
-    if c1.button("Download / update from Bloomberg", key=K + "dl", width="stretch"):
+    if c1.button("Download / update from Bloomberg", key=K + "dl", width="stretch", disabled=stored):
         if not bbg.is_available():
             st.error("Bloomberg session unavailable (localhost:8194). Log in to the Terminal and retry. "
                      "Backtests can still run on previously cached data.")
@@ -499,8 +507,16 @@ def _market_data_panel(cfg: StrategyConfig, pf_src: dict | None) -> tuple[dt.dat
             bar.empty()
             st.dataframe(log, hide_index=True, width="stretch")
             st.rerun()
-    c3.caption("Bloomberg is contacted only via this button. Running or re-configuring the backtest uses the "
-               "local cache (`db/overlay_market_data.db`), so it works offline once data is downloaded.")
+    if stored:
+        c3.caption("Stored data mode: backtests use the dataset's read-only overlay market data; "
+                   "Bloomberg downloads are disabled.")
+    else:
+        c3.caption("Bloomberg is contacted only via this button. Running or re-configuring the backtest uses the "
+                   "local cache (`db/overlay_market_data.db`), so it works offline once data is downloaded.")
+    years = runtime.limits()["max_backtest_years"]
+    if (end - start).days > years * 365.25:
+        start = end - dt.timedelta(days=int(years * 365.25))
+        st.warning(f"Backtests are limited to {years:g} years on this deployment; starting at {start}.")
     return start, end, ccy
 
 
@@ -565,14 +581,21 @@ def _run_panel(cfg: StrategyConfig, pf_src: dict | None, start, end, ccy):
                  "Choose another sizing basis explicitly; no substitution is made.")
         return
     bar = st.progress(0.0, text="Running overlay backtest…")
-    pricer = SurfacePricingEngine.from_config(cfg.pricing, md, cache_size=len(md.calendar) + 1)
-    res = run_backtest(cfg, md, pf, pricer,
-                       progress=lambda i, n: bar.progress(min(1.0, i / max(n, 1)), text=f"Day {i}/{n}"))
-    benches = {}
-    others = [b for b in bench if b != "5_optimized_dynamic"]
-    if others:
-        benches = run_benchmarks(cfg, md, pf, others, pricer,
-                                 progress=lambda i, n, k: bar.progress(min(1.0, (i + 1) / max(n, 1)), text=f"Benchmark {k}"))
+    try:
+        with runtime.heavy_run():
+            pricer = SurfacePricingEngine.from_config(cfg.pricing, md, cache_size=len(md.calendar) + 1)
+            res = run_backtest(cfg, md, pf, pricer,
+                               progress=lambda i, n: bar.progress(min(1.0, i / max(n, 1)), text=f"Day {i}/{n}"))
+            benches = {}
+            others = [b for b in bench if b != "5_optimized_dynamic"]
+            if others:
+                benches = run_benchmarks(cfg, md, pf, others, pricer,
+                                         progress=lambda i, n, k: bar.progress(min(1.0, (i + 1) / max(n, 1)),
+                                                                               text=f"Benchmark {k}"))
+    except runtime.BusyError as exc:
+        bar.empty()
+        st.warning(str(exc))
+        return
     bar.empty()
     _set("result", {"res": res, "bench": benches, "sizing_msg": msg, "md_diag": md.diagnostics,
                     "hash": config_hash(cfg), "pf": pf, "md_key": (start, end, ccy), "pricer": pricer, "index": index})
@@ -974,31 +997,36 @@ def _research_panel(cfg: StrategyConfig, out: dict | None):
             st.error(f"Cannot parse grid: {exc}")
             return
         n = int(np.prod([len(v) for v in grid.values()])) if grid else 0
-        if n == 0 or n > 500:
-            st.error(f"Grid has {n} combinations; use between 1 and 500.")
+        cap = runtime.limits()["max_grid_combinations"]
+        if n == 0 or n > cap:
+            st.error(f"Grid has {n} combinations; use between 1 and {cap}.")
             return
         md = _market_data(cfg, *out["md_key"])
         pf = out["pf"]
         try:
-            if mode == "Grid + Pareto":
-                bar = st.progress(0.0, text=f"0/{n}")
-                df = batch.run_grid(cfg, grid, md, pf, progress=lambda i, m: bar.progress(i / m, text=f"{i}/{m}"))
-                bar.empty()
-                ok = df[df["status"] == "OK"]
-                if not ok.empty:
-                    front = batch.pareto_front(ok, maximize=["cagr", "max_drawdown"], minimize=[])
-                    df["pareto"] = df.index.isin(front.index)
-                    fig = go.Figure(go.Scatter(x=ok["max_drawdown"], y=ok["cagr"], mode="markers",
-                                               marker=dict(color=df.loc[ok.index, "pareto"].map({True: "crimson",
-                                                                                                 False: "steelblue"})),
-                                               text=[json.dumps({k: r[k] for k in grid}, default=str)
-                                                     for _, r in ok.iterrows()]))
-                    fig.update_layout(title="CAGR vs max drawdown (red = Pareto)", xaxis_tickformat=".0%",
-                                      yaxis_tickformat=".1%", height=380)
-                    st.plotly_chart(fig, width="stretch")
-            else:
-                with st.spinner("Walk-forward…"):
-                    df = batch.walk_forward(cfg, grid, md, pf, int(tr_y), int(te_y), obj)
+            with runtime.heavy_run():
+                if mode == "Grid + Pareto":
+                    bar = st.progress(0.0, text=f"0/{n}")
+                    df = batch.run_grid(cfg, grid, md, pf, progress=lambda i, m: bar.progress(i / m, text=f"{i}/{m}"))
+                    bar.empty()
+                    ok = df[df["status"] == "OK"]
+                    if not ok.empty:
+                        front = batch.pareto_front(ok, maximize=["cagr", "max_drawdown"], minimize=[])
+                        df["pareto"] = df.index.isin(front.index)
+                        fig = go.Figure(go.Scatter(x=ok["max_drawdown"], y=ok["cagr"], mode="markers",
+                                                   marker=dict(color=df.loc[ok.index, "pareto"].map({True: "crimson",
+                                                                                                     False: "steelblue"})),
+                                                   text=[json.dumps({k: r[k] for k in grid}, default=str)
+                                                         for _, r in ok.iterrows()]))
+                        fig.update_layout(title="CAGR vs max drawdown (red = Pareto)", xaxis_tickformat=".0%",
+                                          yaxis_tickformat=".1%", height=380)
+                        st.plotly_chart(fig, width="stretch")
+                else:
+                    with st.spinner("Walk-forward…"):
+                        df = batch.walk_forward(cfg, grid, md, pf, int(tr_y), int(te_y), obj)
+        except runtime.BusyError as exc:
+            st.warning(str(exc))
+            return
         except ConfigValidationError as exc:
             st.error("\n".join(exc.errors))
             return

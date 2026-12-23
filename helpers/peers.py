@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
 from . import PortfolioHelpers as ph
-from . import price_store
+from . import price_store, runtime
 
 FIELD = "BLOOMBERG_PEERS"
 MAX_AGE = timedelta(days=30)
@@ -79,11 +79,23 @@ def _normalize_peers(ticker: str, candidates: list[str]) -> tuple[str, ...]:
     return tuple(unique)
 
 
+def _stored_peer_lists(tickers) -> dict[str, PeerList]:
+    """Peer lists from the read-only dataset; never refreshed."""
+    with closing(price_store.connect()) as conn:
+        rows = conn.execute(
+            f"SELECT ticker, peers_json, fetched_at FROM bloomberg_peer_lists WHERE ticker IN "
+            f"({', '.join('?' for _ in tickers)})", tickers
+        ).fetchall()
+    return {ticker: PeerList(tuple(json.loads(names)), datetime.fromisoformat(stamp)) for ticker, names, stamp in rows}
+
+
 def load_peer_lists(tickers, session=None, db_path=None, *, force=False, now=None) -> dict[str, PeerList]:
     tickers = list(dict.fromkeys(tickers))
     if not tickers:
         return {}
     now = now or datetime.now(timezone.utc)
+    if runtime.is_stored():
+        return _stored_peer_lists(tickers)
     with closing(price_store.connect(db_path)) as conn:
         conn.execute(
             """CREATE TABLE IF NOT EXISTS bloomberg_peer_lists (

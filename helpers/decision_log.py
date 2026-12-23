@@ -13,6 +13,8 @@ from datetime import datetime, timezone
 
 import pandas as pd
 
+from . import runtime
+
 _BASE_DIR = os.path.dirname(os.path.dirname(__file__))
 DB_PATH = os.path.join(_BASE_DIR, "db", "equalizer.db")
 
@@ -20,7 +22,7 @@ STATUSES = ("Proposed", "Accepted", "Rejected")
 
 
 def connect(db_path: str | None = None) -> sqlite3.Connection:
-    path = db_path or DB_PATH
+    path = db_path or runtime.user_path("decision_log", DB_PATH)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     conn = sqlite3.connect(path)
     conn.execute(

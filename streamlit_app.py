@@ -5,8 +5,8 @@ import plotly.graph_objs as go
 import plotly.express as px
 from helpers import PortfolioHelpers as ph
 from helpers import data_cache as dc
-from helpers import scenario as sc
-from helpers import ui
+from helpers import runtime, scenario as sc
+from helpers import ui, workspace_ui
 import equalizer_tabs as eqt
 from datetime import datetime, timedelta
 import re
@@ -59,6 +59,15 @@ _SELECTION_DEPENDENT_STATE = (
 )
 
 
+if runtime.is_stored():
+    try:
+        runtime.dataset()
+    except Exception as exc:  # noqa: BLE001 - shown to the user instead of a traceback
+        st.error("Stored data mode: the market dataset is missing or invalid, so the app cannot start.\n\n"
+                 f"```\n{exc}\n```\n\nBuild one with `python tools/build_demo_dataset.py` or point "
+                 "`EQUALIZER_DATASET_DIR` / `EQUALIZER_DATASET_URL` at a valid dataset.")
+        st.stop()
+
 eqt.init_state()
 
 
@@ -77,7 +86,8 @@ def render_portfolio_selector(allow_empty: bool = False) -> bool:
     available = ph.list_portfolio_files()
     if not available:
         if not allow_empty:
-            st.error("No portfolio files (.xlsx/.csv) found in uploads/portfolios.")
+            st.error("No portfolio files (.xlsx/.csv) found. Add one on the **Data & workspace** page"
+                     + ("." if runtime.is_stored() else " or copy it to uploads/portfolios."))
         return False
 
     current = [p for p in st.session_state.get("selected_portfolios", available) if p in available]
@@ -1188,14 +1198,14 @@ def tab_pre_trade_check():
     with col1:
         start_date = st.date_input(
             "Start Date",
-            value=datetime.now() - timedelta(days=365),
+            value=runtime.now() - timedelta(days=365),
             key="pre_trade_start_date",
         )
 
     with col2:
         end_date = st.date_input(
             "End Date",
-            value=datetime.now(),
+            value=runtime.now(),
             key="pre_trade_end_date",
         )
 
@@ -2192,13 +2202,13 @@ def tab_scenario():
     with col1:
         start_date = st.date_input(
             "Start Date",
-            value=datetime.now() - timedelta(days=365),
+            value=runtime.now() - timedelta(days=365),
             key="scenario_start_date",
         )
     with col2:
         end_date = st.date_input(
             "End Date",
-            value=datetime.now(),
+            value=runtime.now(),
             key="scenario_end_date",
         )
 
@@ -2319,6 +2329,7 @@ pages = {
         _page(eqt.tab_overlays, "Overlay book", "overlays"),
         _page(eqt.tab_decision_log, "Decision log", "decisions", needs_portfolios=False),
         _page(eqt.tab_parameters, "Parameters", "parameters", needs_portfolios=False),
+        _page(workspace_ui.render, "Data & workspace", "data", needs_portfolios=False),
     ],
     "Analytics": [
         _page(tab_trade_entry, "Trade entry", "trade-entry", needs_portfolios=False),
@@ -2331,7 +2342,7 @@ pages = {
 }
 page = st.navigation(pages, position="top")
 
-allow_empty = (page.url_path in ("", "parameters")
+allow_empty = (page.url_path in ("", "parameters", "data")
                or (page.url_path in ("risk", "vol") and bool(st.session_state.eq_params.get("portfolio.watchlist"))))
 has_selection, status_slot = render_header(allow_empty)
 if not has_selection and not allow_empty:

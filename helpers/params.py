@@ -13,6 +13,8 @@ import json
 import os
 from dataclasses import dataclass, field
 
+from . import runtime
+
 _BASE_DIR = os.path.dirname(os.path.dirname(__file__))
 PARAMS_PATH = os.path.join(_BASE_DIR, "config", "equalizer_params.json")
 
@@ -234,7 +236,7 @@ def normalize(values: dict | None) -> dict:
 
 
 def load(path: str | None = None) -> dict:
-    path = path or PARAMS_PATH
+    path = path or runtime.user_path("params", PARAMS_PATH)
     if not os.path.exists(path):
         return defaults()
     try:
@@ -246,7 +248,7 @@ def load(path: str | None = None) -> dict:
 
 
 def save(values: dict, path: str | None = None) -> str:
-    path = path or PARAMS_PATH
+    path = path or runtime.user_path("params", PARAMS_PATH)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8") as fh:
         json.dump(normalize(values), fh, indent=2, ensure_ascii=False)

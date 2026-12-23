@@ -20,7 +20,7 @@ from . import market_data as md_mod
 from . import overlays as ov
 from . import params as P
 from . import recommendations as rec
-from . import risk as rk
+from . import risk as rk, runtime
 from . import signals as sig
 from . import vol as vol_mod
 
@@ -48,7 +48,7 @@ def market_universe(positions: pd.DataFrame, values: dict, overlay_df: pd.DataFr
 
 
 def history_start(values: dict, today=None) -> pd.Timestamp:
-    today = pd.Timestamp(today or pd.Timestamp.today()).normalize()
+    today = pd.Timestamp(today or runtime.today(normalize=False)).normalize()
     years = max(3.0, float(P.get(values, "vol.history_years")), float(P.get(values, "signals.valuation_years")),
                 float(P.get(values, "risk.lookback_weeks")) / 52.0)
     return today - pd.DateOffset(days=int(years * 365.25) + 31)
@@ -62,7 +62,7 @@ def data_signature(positions: pd.DataFrame, values: dict, overlay_df: pd.DataFra
 
 def load_market(positions: pd.DataFrame, values: dict, overlay_df=None, session=None, today=None,
                 db_path=None, *, refresh_peers=False) -> md_mod.MarketData:
-    today = pd.Timestamp(today or pd.Timestamp.today()).normalize()
+    today = pd.Timestamp(today or runtime.today(normalize=False)).normalize()
     tickers, extra, notes = market_universe(positions, values, overlay_df)
     stocks = list(dict.fromkeys(str(r["Ticker"]).strip() for _, r in positions.iterrows()
                                 if rec._cat_kind(r.get("Category")) == "Equity" and pd.notna(r["Ticker"])

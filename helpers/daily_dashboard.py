@@ -5,11 +5,12 @@ from __future__ import annotations
 from contextlib import closing
 import hashlib
 import json
+import sqlite3
 
 import numpy as np
 import pandas as pd
 
-from . import market_data, params, price_store, signals, vol
+from . import market_data, params, price_store, runtime, signals, vol
 
 MARKETS = {
     "SPX Index": "S&P 500", "NDX Index": "Nasdaq 100", "SX5E Index": "Euro Stoxx 50", "SMI Index": "SMI",
@@ -43,7 +44,7 @@ _SNAPSHOT_SCHEMA = """
 def pulse_history(day, *, refresh=False, session=None, db_path=None):
     day = pd.Timestamp(day).normalize()
     start = day - pd.Timedelta(days=365)
-    if refresh:
+    if refresh and not runtime.is_stored():
         return market_data.load_history(PULSE_TICKERS, ["PX_LAST"], start, day, session, db_path,
                                         split_adjusted=True)["PX_LAST"]
     return price_store.read_history(PULSE_TICKERS, PULSE_FIELD, start, day, db_path)
@@ -138,11 +139,18 @@ def capture(ctx: dict, names: dict) -> pd.DataFrame:
         columns=["Return 1D", "Return 1W", "Prior week", "EPS 1D", "EPS 1W", "Score basis", "Price as of"]))
 
 
+def _snapshot_db(db_path):
+    """Writable store for captures: the session workspace in stored mode (the dataset is read-only)."""
+    if db_path is None and runtime.is_stored():
+        return runtime.user_path("session_db", price_store.DB_PATH)
+    return db_path
+
+
 def save_snapshot(scope: str, captured_at, frame: pd.DataFrame, db_path=None) -> None:
     if frame.empty or not frame[list(SNAPSHOT_METRICS)].notna().any().any():
         return
     timestamp = pd.Timestamp(captured_at)
-    with closing(price_store.connect(db_path)) as conn, conn:
+    with closing(price_store.connect(_snapshot_db(db_path))) as conn, conn:
         conn.execute(_SNAPSHOT_SCHEMA)
         conn.execute("""
             INSERT INTO daily_signal_snapshots VALUES (?, ?, ?, ?)
@@ -151,13 +159,28 @@ def save_snapshot(scope: str, captured_at, frame: pd.DataFrame, db_path=None) ->
             """, (scope, timestamp.date().isoformat(), timestamp.isoformat(), frame.to_json(orient="split")))
 
 
-def load_snapshots(scope: str, as_of, db_path=None) -> dict[pd.Timestamp, tuple[pd.Timestamp, pd.DataFrame]]:
-    with closing(price_store.connect(db_path)) as conn:
+def _snapshot_rows(conn, scope: str, day: str, create: bool) -> list:
+    if create:
         conn.execute(_SNAPSHOT_SCHEMA)
-        rows = conn.execute("""
+    try:
+        return conn.execute("""
             SELECT day, captured_at, metrics FROM daily_signal_snapshots WHERE scope=? AND day<=?
             ORDER BY day DESC LIMIT 16
-            """, (scope, pd.Timestamp(as_of).date().isoformat())).fetchall()
+            """, (scope, day)).fetchall()
+    except sqlite3.OperationalError:  # read-only dataset without captures
+        return []
+
+
+def load_snapshots(scope: str, as_of, db_path=None) -> dict[pd.Timestamp, tuple[pd.Timestamp, pd.DataFrame]]:
+    day = pd.Timestamp(as_of).date().isoformat()
+    with closing(price_store.connect(_snapshot_db(db_path))) as conn:
+        rows = _snapshot_rows(conn, scope, day, create=True)
+    if db_path is None and runtime.is_stored():
+        # Captures shipped with the dataset, overridden by this session's own captures.
+        with closing(price_store.connect()) as conn:
+            shipped = _snapshot_rows(conn, scope, day, create=False)
+        mine = {r[0] for r in rows}
+        rows = sorted(rows + [r for r in shipped if r[0] not in mine], reverse=True)[:16]
     out = {}
     for day, ts, payload in rows:
         frame = pd.DataFrame(**json.loads(payload))

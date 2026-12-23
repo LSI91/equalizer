@@ -231,3 +231,6 @@ db/
 
 # Overlay book (private positions)
 /config/overlays.json
+
+# Stored-mode market datasets (built or downloaded; never committed)
+/datasets/
