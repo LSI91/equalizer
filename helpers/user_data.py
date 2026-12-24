@@ -88,7 +88,7 @@ def export_bundle(values: dict | None = None, overlay_df=None) -> bytes:
         "format": BUNDLE_FORMAT,
         "version": BUNDLE_VERSION,
         "exported_at": dt.datetime.now().isoformat(timespec="seconds"),
-        "params": P.normalize(values if values is not None else P.load()),
+        "params": P.to_saved(values if values is not None else P.load()),
         "overlays": ov.to_records(overlay_df if overlay_df is not None else ov.load()),
         "overlay_configs": configs,
     }
@@ -105,11 +105,11 @@ def parse_bundle(data: bytes | str) -> dict:
         raise ValueError(f"Not an Equalizer configuration bundle (format must be {BUNDLE_FORMAT!r}).")
     if raw.get("version") != BUNDLE_VERSION:
         raise ValueError(f"Unsupported bundle version {raw.get('version')!r}; expected {BUNDLE_VERSION}.")
-    out = {"params": None, "overlays": None, "overlay_configs": {}}
+    out = {"params": None, "overlays": None, "overlay_configs": {}, "params_reset": []}
     if raw.get("params") is not None:
         if not isinstance(raw["params"], dict):
             raise ValueError("'params' must be an object.")
-        out["params"] = P.normalize(raw["params"])
+        out["params"] = P.from_saved(raw["params"], out["params_reset"])
     if raw.get("overlays") is not None:
         out["overlays"] = ov.from_records(raw["overlays"])
     configs = raw.get("overlay_configs") or {}

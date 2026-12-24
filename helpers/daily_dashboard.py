@@ -134,9 +134,12 @@ def capture(ctx: dict, names: dict) -> pd.DataFrame:
         basis = json.dumps([score_inputs, sorted(md.peer_groups.get(t, ()))])
         price_day = closes.index[-1].date().isoformat() if len(closes) else None
         metrics[t] = [_move(closes, 1), _move(closes, 5), _move(closes, 5, skip=5), *eps_changes, basis, price_day]
-    return frame.join(pd.DataFrame.from_dict(
+    frame = frame.join(pd.DataFrame.from_dict(
         metrics, orient="index",
         columns=["Return 1D", "Return 1W", "Prior week", "EPS 1D", "EPS 1W", "Score basis", "Price as of"]))
+    frame["Score model"] = signals.MODEL_VERSION
+    frame["Score params"] = signals.fingerprint(ctx["values"])
+    return frame
 
 
 def _snapshot_db(db_path):
@@ -190,22 +193,37 @@ def load_snapshots(scope: str, as_of, db_path=None) -> dict[pd.Timestamp, tuple[
     return out
 
 
+def _score_stamp(frame: pd.DataFrame) -> pd.Series:
+    """Model version and parameter fingerprint per row; missing (never comparable) in older captures."""
+    if not {"Score model", "Score params"} <= set(frame.columns):
+        return pd.Series(pd.NA, index=frame.index, dtype="string")
+    return frame["Score model"].astype("string") + "|" + frame["Score params"].astype("string")
+
+
 def add_changes(frame: pd.DataFrame, day, snapshots: dict) -> tuple[pd.DataFrame, dict]:
+    """Changes against earlier captures. Score changes need the same inputs, model version and parameters;
+    ``frame.attrs["score_incomparable"]`` lists horizons whose baseline was scored differently."""
     frame = frame.copy()
     day = pd.Timestamp(day).normalize()
-    dates = {}
+    dates, incomparable = {}, []
+    stamp = _score_stamp(frame)
     for label, days in (("1D", 1), ("1W", 7)):
         target = day - pd.Timedelta(days=days)
         prior = max((d for d in snapshots if target - pd.Timedelta(days=3) <= d <= target), default=None)
         dates[label] = prior
+        old = snapshots[prior][1].reindex(frame.index) if prior is not None else None
+        same_model = (stamp.eq(_score_stamp(old)).fillna(False).astype(bool)
+                      if old is not None else pd.Series(False, index=frame.index))
+        if old is not None and len(frame) and not same_model.any():
+            incomparable.append(label)
         for col in SNAPSHOT_METRICS:
             delta = pd.Series(np.nan, index=frame.index)
-            if prior is not None:
-                old = snapshots[prior][1].reindex(frame.index)
+            if old is not None:
                 delta = pd.to_numeric(frame[col]) - pd.to_numeric(old[col])
                 if col == "Score":
-                    delta = delta.where(frame["Score basis"].eq(old["Score basis"]))
+                    delta = delta.where(frame["Score basis"].eq(old["Score basis"]) & same_model)
             frame[f"{col} {label}"] = delta
+    frame.attrs["score_incomparable"] = incomparable
     return frame, dates
 
 

@@ -11,6 +11,8 @@ stocks whose Coverage falls below a minimum are excluded from rating.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import hashlib
+import json
 
 import numpy as np
 import pandas as pd
@@ -76,6 +78,17 @@ ANALYST_CHANGES = (
     ("BEST_ANALYST_REC_3MO_CHG", "Analyst chg 3M", 91),
 )
 POINTS = 100.0
+
+# Bump when the Score methodology changes; stored Score comparisons across versions are suppressed.
+MODEL_VERSION = "2"
+SCORE_PARAM_KEYS = (*(g.weight_key for g in GROUPS), "signals.min_coverage_pct", "signals.price_days",
+                    "signals.valuation_years", "signals.revisions_days", "risk.benchmark")
+
+
+def fingerprint(values: dict) -> str:
+    """Short id of the model version and every parameter that changes a Score."""
+    material = json.dumps([MODEL_VERSION, {k: P.get(values, k) for k in SCORE_PARAM_KEYS}], sort_keys=True)
+    return hashlib.sha256(material.encode()).hexdigest()[:12]
 
 
 def _value_on_or_before(series: pd.Series, date: pd.Timestamp) -> float:

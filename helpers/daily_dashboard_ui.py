@@ -113,6 +113,10 @@ def render(history, frame, capture_time, dates, result, values, destinations, *,
     st.caption(f"Signal capture: {capture_time:%Y-%m-%d %H:%M}. "
                + " · ".join(f"{h} score/IV baseline: {d:%Y-%m-%d}" if d is not None
                             else f"{h} score/IV baseline: not yet available" for h, d in dates.items()))
+    incomparable = frame.attrs.get("score_incomparable") or []
+    if incomparable:
+        st.caption(f"{' and '.join(incomparable)} score changes are hidden: the baseline was scored with a different "
+                   "scoring model or scoring parameters. IV, skew and VRP changes are still shown.")
     with st.container(horizontal=True):
         source = st.selectbox("Stock universe", ["All", "Holdings", "Watchlist"], key="daily_source")
         sectors = st.multiselect("Sectors", sorted(frame["Sector"].unique()), key="daily_sectors",

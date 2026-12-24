@@ -118,12 +118,15 @@ def dataset_dir() -> str:
     configured = os.environ.get("EQUALIZER_DATASET_DIR", "").strip()
     if configured:
         return os.path.abspath(configured)
-    # The synthetic demo is generated locally (never committed) the first time it is needed.
-    if not os.path.isfile(os.path.join(DEFAULT_DATASET_DIR, "manifest.json")) and \
-            os.environ.get("EQUALIZER_DEMO_AUTOBUILD", "1").strip().lower() not in ("0", "false", "no"):
+    # The synthetic demo is generated locally (never committed) when missing, and regenerated when an older
+    # generator built it. Datasets from EQUALIZER_DATASET_DIR/URL or with another dataset_id are never touched.
+    if os.environ.get("EQUALIZER_DEMO_AUTOBUILD", "1").strip().lower() not in ("0", "false", "no"):
         from . import demo_dataset
 
-        demo_dataset.ensure_built(DEFAULT_DATASET_DIR, os.environ.get("EQUALIZER_DEMO_AS_OF", "").strip() or None)
+        if not os.path.isfile(os.path.join(DEFAULT_DATASET_DIR, "manifest.json")) or \
+                demo_dataset.is_outdated(DEFAULT_DATASET_DIR):
+            demo_dataset.ensure_built(DEFAULT_DATASET_DIR,
+                                      os.environ.get("EQUALIZER_DEMO_AS_OF", "").strip() or None)
     return DEFAULT_DATASET_DIR
 
 

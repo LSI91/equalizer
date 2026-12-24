@@ -2,9 +2,9 @@
 
 Every tunable value used by the engine is declared once in ``PARAM_SPECS``. The
 Parameters tab renders widgets from these specs, and the engine reads values
-through ``get``. Values persist to ``config/equalizer_params.json``; missing
-keys fall back to the defaults declared here, so new parameters can be added
-without migrating saved files.
+through ``get``. Values persist to ``config/equalizer_params.json`` with a
+``params_version``; missing keys fall back to the defaults declared here, and
+``migrate`` resets settings whose meaning changed in a newer version.
 """
 
 from __future__ import annotations
@@ -239,7 +239,8 @@ def normalize(values: dict | None) -> dict:
     return out
 
 
-def load(path: str | None = None) -> dict:
+def load(path: str | None = None, notes: list | None = None) -> dict:
+    """Saved parameters (migrated from older versions); ``notes`` collects keys reset by the migration."""
     path = path or runtime.user_path("params", PARAMS_PATH)
     if not os.path.exists(path):
         return defaults()
@@ -248,14 +249,14 @@ def load(path: str | None = None) -> dict:
             raw = json.load(fh)
     except (OSError, ValueError):
         return defaults()
-    return normalize(raw)
+    return from_saved(raw if isinstance(raw, dict) else {}, notes)
 
 
 def save(values: dict, path: str | None = None) -> str:
     path = path or runtime.user_path("params", PARAMS_PATH)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8") as fh:
-        json.dump(normalize(values), fh, indent=2, ensure_ascii=False)
+        json.dump(to_saved(values), fh, indent=2, ensure_ascii=False)
     return path
 
 
@@ -263,6 +264,65 @@ def get(values: dict, key: str):
     if key in values:
         return values[key]
     return _copy(SPECS_BY_KEY[key].default)
+
+
+# ---------------------------------------------------------------------------
+# Saved-file versions
+# ---------------------------------------------------------------------------
+# 1 (unversioned): blended z-score signals. 2: simple Score in points (helpers/signals.py).
+PARAMS_VERSION = 2
+VERSION_KEY = "params_version"
+# Signal settings whose meaning survived the v2 Score model; every other scoring key is reset.
+_V2_KEPT_SIGNAL_KEYS = frozenset({"signals.valuation_years", "signals.revisions_days", "signals.drawdown_alert_pct"})
+_V2_SCORE_UNIT_KEYS = frozenset({"portfolio.tilt_strength", "portfolio.exit_score", "portfolio.entry_score",
+                                 "portfolio.tilt_at_full_score", "portfolio.exit_score_pts",
+                                 "portfolio.entry_score_pts"})
+
+
+def _saved_version(raw: dict) -> int:
+    try:
+        return int(raw.get(VERSION_KEY, 1))
+    except (TypeError, ValueError):
+        return 1
+
+
+def migrate(raw: dict | None) -> tuple[dict, list[str]]:
+    """Saved values -> current keys; also returns the legacy keys reset to defaults.
+
+    Scoring settings from an older model are discarded rather than reinterpreted: ``signals.w_momentum``
+    kept its name but changed meaning, and score thresholds changed units.
+    """
+    raw = dict(raw or {})
+    version = _saved_version(raw)
+    raw.pop(VERSION_KEY, None)
+    reset = []
+    if version < 2:
+        reset = sorted(k for k in raw if (k.startswith("signals.") and k not in _V2_KEPT_SIGNAL_KEYS)
+                       or k in _V2_SCORE_UNIT_KEYS)
+        for key in reset:
+            del raw[key]
+    return raw, reset
+
+
+def from_saved(raw: dict | None, notes: list | None = None) -> dict:
+    """Normalised values from a saved file, upload or bundle (any version); ``notes`` collects reset keys."""
+    values, reset = migrate(raw)
+    if notes is not None:
+        notes.extend(reset)
+    return normalize(values)
+
+
+def to_saved(values: dict) -> dict:
+    """Versioned form written to files, downloads and bundles."""
+    return {VERSION_KEY: PARAMS_VERSION, **normalize(values)}
+
+
+def reset_notice(reset_keys, *, ask_to_save: bool = True) -> str:
+    if not reset_keys:
+        return ""
+    text = ("Saved scoring settings from an earlier scoring model were reset to the current defaults: "
+            + ", ".join(reset_keys) + ".")
+    return text + (" Save the parameters to keep this migration." if ask_to_save else "")
 
 
 def parse_number_list(text: str) -> list[float]:

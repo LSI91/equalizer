@@ -44,7 +44,9 @@ CHF = st.column_config.NumberColumn(format="%,d")
 
 def init_state():
     if "eq_params" not in st.session_state:
-        st.session_state.eq_params = P.load()
+        reset = []
+        st.session_state.eq_params = P.load(notes=reset)
+        st.session_state.eq_params_notice = P.reset_notice(reset)
     if "eq_overlays" not in st.session_state:
         st.session_state.eq_overlays = ov.load()
     for key in SELECTION_STATE_KEYS:
@@ -1045,15 +1047,23 @@ def tab_parameters():
     if b[2].button("Reset to defaults", width="stretch"):
         _set_params(P.defaults())
     b[3].download_button("Download JSON", width="stretch", file_name="equalizer_params.json", mime="application/json",
-                         data=json.dumps(P.normalize(values), indent=2, ensure_ascii=False).encode("utf-8"))
+                         data=json.dumps(P.to_saved(values), indent=2, ensure_ascii=False).encode("utf-8"))
+    notice = st.session_state.get("eq_params_notice")
+    if notice:
+        st.warning(notice)
 
     with st.expander("Load parameters from a JSON file"):
         up = st.file_uploader("Parameter file", type=["json"], key="eq_params_upload")
         if up is not None and st.button("Apply uploaded parameters"):
             try:
-                _set_params(json.load(up))
+                raw = json.load(up)
             except ValueError as exc:
                 st.error(f"Invalid JSON: {exc}")
+            else:
+                reset = []
+                uploaded = P.from_saved(raw if isinstance(raw, dict) else {}, reset)
+                st.session_state.eq_params_notice = P.reset_notice(reset)
+                _set_params(uploaded)
 
     for i, section in enumerate(P.SECTIONS):
         specs = [s for s in P.PARAM_SPECS if s.section == section]
@@ -1071,6 +1081,7 @@ def tab_parameters():
     if save_clicked:
         P.save(values)
         saved = values
+        st.session_state.eq_params_notice = ""
         st.success("Parameters saved.")
     if values != saved:
         st.info("Unsaved changes (active in this session only).")

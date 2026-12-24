@@ -1,3 +1,4 @@
+import json
 import math
 import os
 import sys
@@ -131,6 +132,31 @@ class ParamsTests(unittest.TestCase):
             values["portfolio.target_overrides"] = [{"Ticker": "X", "Target %": 2.5}]
             P.save(values, path)
             self.assertEqual(P.load(path), values)
+            with open(path, encoding="utf-8") as fh:
+                self.assertEqual(json.load(fh)[P.VERSION_KEY], P.PARAMS_VERSION)
+
+    def test_legacy_file_resets_scoring_settings_whose_meaning_changed(self):
+        legacy = {"signals.w_momentum": 5.0, "signals.w_valuation": 1.0, "signals.z_clip": 2.0,
+                  "signals.valuation_years": 5, "signals.revisions_days": 60, "portfolio.tilt_strength": 0.5,
+                  "portfolio.exit_score": -1.0, "risk.max_beta": 1.1}
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "p.json")
+            with open(path, "w", encoding="utf-8") as fh:
+                json.dump(legacy, fh)
+            notes = []
+            loaded = P.load(path, notes=notes)
+            self.assertEqual(loaded["signals.w_momentum"], P.SPECS_BY_KEY["signals.w_momentum"].default)
+            self.assertEqual((loaded["signals.valuation_years"], loaded["signals.revisions_days"]), (5, 60))
+            self.assertEqual(loaded["risk.max_beta"], 1.1)
+            self.assertIn("signals.w_momentum", notes)
+            self.assertIn("portfolio.exit_score", notes)
+            self.assertNotIn("signals.valuation_years", notes)
+            self.assertIn("signals.w_momentum", P.reset_notice(notes))
+            # Once saved, the file is current: the new momentum weight is kept and nothing is reset again.
+            P.save({**loaded, "signals.w_momentum": 25.0}, path)
+            again = []
+            self.assertEqual(P.load(path, notes=again)["signals.w_momentum"], 25.0)
+            self.assertEqual(again, [])
 
 
 class EngineTests(unittest.TestCase):

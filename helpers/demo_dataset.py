@@ -15,6 +15,7 @@ import shutil
 import sqlite3
 import tempfile
 import threading
+import warnings
 from contextlib import closing
 
 import numpy as np
@@ -439,16 +440,59 @@ def build(root: str, as_of: dt.date | str | None = None, *, seed: int = 20240607
         raise
 
 
+_outdated_cache: dict = {}
+
+
+def _manifest(root: str) -> dict | None:
+    try:
+        with open(os.path.join(root, ds.MANIFEST), "r", encoding="utf-8") as fh:
+            manifest = json.load(fh)
+    except (OSError, ValueError):
+        return None
+    return manifest if isinstance(manifest, dict) else None
+
+
+def is_outdated(root: str) -> bool:
+    """True only for a synthetic demo built by an older generator; any other dataset is never ours to replace."""
+    path = os.path.join(root, ds.MANIFEST)
+    try:
+        key = (os.path.abspath(path), os.stat(path).st_mtime_ns)
+    except OSError:
+        return False
+    if key not in _outdated_cache:
+        manifest = _manifest(root) or {}
+        provenance = manifest.get("provenance")
+        ours = (manifest.get("dataset_id") == DATASET_ID and isinstance(provenance, dict)
+                and provenance.get("source") == PROVENANCE["source"])
+        _outdated_cache.clear()
+        _outdated_cache[key] = ours and str(manifest.get("version", "")).split("+", 1)[0] != VERSION
+    return _outdated_cache[key]
+
+
 def ensure_built(root: str, as_of: dt.date | str | None = None) -> bool:
-    """Build the demo dataset once if ``root`` has no manifest; returns True when built."""
+    """Build the demo dataset if ``root`` has no manifest or holds an outdated synthetic demo; True when built.
+
+    An outdated demo is rebuilt for its previous as-of date unless ``as_of`` is given.
+    """
     if getattr(_building, "active", False):
         raise RuntimeError("demo dataset build re-entered itself (it must not resolve the active dataset)")
     with _build_lock:
+        outdated = False
         if os.path.isfile(os.path.join(root, ds.MANIFEST)):
-            return False
+            if not is_outdated(root):
+                return False
+            outdated = True
+            as_of = as_of or (_manifest(root) or {}).get("as_of") or None
         _building.active = True
         try:
             build(root, as_of)
+        except OSError as exc:
+            if not outdated:
+                raise
+            # e.g. another process holds the old files open; keep serving the previous demo.
+            warnings.warn(f"Could not rebuild the outdated demo dataset in {root}: {exc}", RuntimeWarning)
+            _outdated_cache.update({k: False for k in _outdated_cache})  # don't retry until the manifest changes
+            return False
         finally:
             _building.active = False
         return True
