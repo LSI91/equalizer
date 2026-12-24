@@ -15,6 +15,7 @@ import shutil
 import sqlite3
 import tempfile
 import threading
+import warnings
 from contextlib import closing
 
 import numpy as np
@@ -26,7 +27,7 @@ from .daily_dashboard import PULSE_TICKERS
 from .put_spread_overlay import market_data as omd
 
 DATASET_ID = "equalizer-demo"
-VERSION = "1"
+VERSION = "2"
 HISTORY_YEARS = 5
 OVERLAY_YEARS = 6
 PROVENANCE = {
@@ -179,11 +180,23 @@ def _snapshot_rows(values: dict[str, dict], as_of: str, stamp: str) -> list:
     return rows
 
 
-def _build_market_db(path: str, model: _Model, as_of: dt.date) -> dict:
+def _analyst_ratings(rng: np.random.Generator, dates: pd.DatetimeIndex) -> pd.Series:
+    """Consensus rating (5 = buy .. 1 = sell) that changes on a few days, stored only on change days like Bloomberg."""
+    level = float(rng.uniform(3.3, 4.7))
+    values = {dates[0]: round(level, 2)}
+    for d in dates[1:]:
+        if rng.random() < 0.04:
+            level = float(np.clip(level + rng.normal(0.0, 0.08), 1.0, 5.0))
+            values[d] = round(level, 2)
+    return pd.Series(values)
+
+
+def _build_market_db(path: str, model: _Model, as_of: dt.date, analyst_seed: int = 0) -> dict:
     """Write market.db; returns ``(holdings, fx)`` describing held securities and as-of CHF rates."""
     dates = model.dates
     stamp = f"{as_of.isoformat()}T18:00:00+00:00"
     rng = model.rng
+    analyst_rng = np.random.default_rng(analyst_seed)  # separate stream: the other series stay unchanged
     rows: list = []
     snap: dict[str, dict] = {}
     holdings: dict[str, dict] = {}
@@ -205,6 +218,17 @@ def _build_market_db(path: str, model: _Model, as_of: dt.date) -> dict:
                 series.update({"BEST_PE_RATIO": pe, **iv})
             for field, vals in series.items():
                 _write_series(conn, rows, tkr, field, dates, vals, stamp)
+            ratings = _analyst_ratings(analyst_rng, dates)
+            _write_series(conn, rows, tkr, "BEST_ANALYST_RATING", pd.DatetimeIndex(ratings.index), ratings.values, stamp)
+
+            def rating_on(day: pd.Timestamp, _r=ratings) -> float:
+                return float(_r[_r.index <= day].iloc[-1])
+
+            today_ts = pd.Timestamp(as_of)
+            analyst = {"BEST_ANALYST_RATING": rating_on(today_ts)}
+            for field, lag in (("BEST_ANALYST_REC_1WK_CHG", 7), ("BEST_ANALYST_REC_4WK_CHG", 28),
+                               ("BEST_ANALYST_REC_3MO_CHG", 91)):
+                analyst[field] = round(rating_on(today_ts) - rating_on(today_ts - pd.Timedelta(days=lag)), 2)
             last = float(px[-1])
             next_earn = as_of + dt.timedelta(days=int(10 + rng.integers(0, 80)))
             next_ex = as_of + dt.timedelta(days=int(5 + rng.integers(0, 120)))
@@ -230,6 +254,7 @@ def _build_market_db(path: str, model: _Model, as_of: dt.date) -> dict:
                 "FREE_CASH_FLOW_YIELD": round(float(rng.uniform(0.5, 7.0)), 2),
                 "CUR_MKT_CAP": float(rng.uniform(5e9, 4e11)),
                 "ID_BB_GLOBAL_COMPANY": str(9_000_000 + i),
+                **analyst,
             }
             if not external:
                 holdings[tkr] = {"currency": ccy, "price": last, "isin": _isin(i), "name": name, "category": "Actions"}
@@ -389,7 +414,8 @@ def build(root: str, as_of: dt.date | str | None = None, *, seed: int = 20240607
     os.makedirs(parent, exist_ok=True)
     tmp = tempfile.mkdtemp(prefix=".building-", dir=parent)
     try:
-        holdings, fx = _build_market_db(os.path.join(tmp, "market.db"), _Model(as_of, HISTORY_YEARS, seed), as_of)
+        holdings, fx = _build_market_db(os.path.join(tmp, "market.db"), _Model(as_of, HISTORY_YEARS, seed), as_of,
+                                        analyst_seed=seed + 3)
         files = {"market_db": "market.db"}
         if overlay:
             _build_overlay_db(os.path.join(tmp, "overlay_market_data.db"), as_of, seed)
@@ -414,16 +440,59 @@ def build(root: str, as_of: dt.date | str | None = None, *, seed: int = 20240607
         raise
 
 
+_outdated_cache: dict = {}
+
+
+def _manifest(root: str) -> dict | None:
+    try:
+        with open(os.path.join(root, ds.MANIFEST), "r", encoding="utf-8") as fh:
+            manifest = json.load(fh)
+    except (OSError, ValueError):
+        return None
+    return manifest if isinstance(manifest, dict) else None
+
+
+def is_outdated(root: str) -> bool:
+    """True only for a synthetic demo built by an older generator; any other dataset is never ours to replace."""
+    path = os.path.join(root, ds.MANIFEST)
+    try:
+        key = (os.path.abspath(path), os.stat(path).st_mtime_ns)
+    except OSError:
+        return False
+    if key not in _outdated_cache:
+        manifest = _manifest(root) or {}
+        provenance = manifest.get("provenance")
+        ours = (manifest.get("dataset_id") == DATASET_ID and isinstance(provenance, dict)
+                and provenance.get("source") == PROVENANCE["source"])
+        _outdated_cache.clear()
+        _outdated_cache[key] = ours and str(manifest.get("version", "")).split("+", 1)[0] != VERSION
+    return _outdated_cache[key]
+
+
 def ensure_built(root: str, as_of: dt.date | str | None = None) -> bool:
-    """Build the demo dataset once if ``root`` has no manifest; returns True when built."""
+    """Build the demo dataset if ``root`` has no manifest or holds an outdated synthetic demo; True when built.
+
+    An outdated demo is rebuilt for its previous as-of date unless ``as_of`` is given.
+    """
     if getattr(_building, "active", False):
         raise RuntimeError("demo dataset build re-entered itself (it must not resolve the active dataset)")
     with _build_lock:
+        outdated = False
         if os.path.isfile(os.path.join(root, ds.MANIFEST)):
-            return False
+            if not is_outdated(root):
+                return False
+            outdated = True
+            as_of = as_of or (_manifest(root) or {}).get("as_of") or None
         _building.active = True
         try:
             build(root, as_of)
+        except OSError as exc:
+            if not outdated:
+                raise
+            # e.g. another process holds the old files open; keep serving the previous demo.
+            warnings.warn(f"Could not rebuild the outdated demo dataset in {root}: {exc}", RuntimeWarning)
+            _outdated_cache.update({k: False for k in _outdated_cache})  # don't retry until the manifest changes
+            return False
         finally:
             _building.active = False
         return True

@@ -29,6 +29,7 @@ from helpers import guardrails as gr
 from helpers import overlays as ov
 from helpers import params as P
 from helpers import risk as rk, runtime
+from helpers import signals as signals_mod
 from helpers import stress as stress_mod
 from helpers import ui
 from helpers import vol as vol_mod
@@ -43,7 +44,9 @@ CHF = st.column_config.NumberColumn(format="%,d")
 
 def init_state():
     if "eq_params" not in st.session_state:
-        st.session_state.eq_params = P.load()
+        reset = []
+        st.session_state.eq_params = P.load(notes=reset)
+        st.session_state.eq_params_notice = P.reset_notice(reset)
     if "eq_overlays" not in st.session_state:
         st.session_state.eq_overlays = ov.load()
     for key in SELECTION_STATE_KEYS:
@@ -451,10 +454,11 @@ def tab_recommendations(portfolios: tuple):
                      "Uses rows marked On sheet, not your selections, option premiums or collateral.")
     st.caption("Current vs after all rows marked On sheet. The package check below reflects your selection.")
 
-    score_help = ("50/50 blend of the stock's standalone score and its score vs its Bloomberg-supplied peers. "
-                  "Uses whichever score is available if the other is missing. "
-                  "Mixes valuation, momentum, EPS revisions, recent return, trend and drawdown with the weights "
-                  "in Parameters. See Risk & signals for the breakdown.")
+    score_help = ("Score from -100 to +100 (0 = no positive or negative evidence): Fundamentals, Momentum, Risk "
+                  "and Analysts, judged on the stock's own numbers and against its Bloomberg peers. Missing data "
+                  "counts as 0; stocks with too little data are not rated and treated as 0 here. "
+                  "See Risk & signals for the breakdown.")
+    _score_status(ctx, values)
 
     with st.expander("Targets and drift", expanded=False):
         tg = res["targets"].sort_values("Drift", key=abs, ascending=False)
@@ -462,7 +466,7 @@ def tab_recommendations(portfolios: tuple):
                      column_config={"Weight": ui.bar_column(tg[["Weight", "Target"]], "percent"),
                                     "Target": ui.bar_column(tg[["Weight", "Target"]], "percent"),
                                     "Drift": ui.bar_column(tg["Drift"], "percent", signed=True),
-                                    "Score": ui.bar_column(tg["Score"], "%.2f", signed=True, help=score_help)})
+                                    "Score": ui.bar_column(tg["Score"], "%+.0f", signed=True, help=score_help)})
 
     st.subheader("Trade sheet (shares)")
     selected_ranks = []
@@ -483,7 +487,7 @@ def tab_recommendations(portfolios: tuple):
                            "Weight after": ui.bar_column(weights, "percent"),
                            "Notional CHF": ui.bar_column(view["Notional CHF"], "%,d",
                                                          help="Trade size in CHF; the direction is in Action."),
-                           "Score": ui.bar_column(view["Score"], "%.2f", signed=True, help=score_help),
+                           "Score": ui.bar_column(view["Score"], "%+.0f", signed=True, help=score_help),
                            "Cost CHF": ui.bar_column(view["Cost CHF"], "%,d", **amber),
                            "% ADV": ui.bar_column(view["% ADV"], "percent", **amber,
                                                   help="Trade quantity as a share of 30-day average daily volume."),
@@ -598,6 +602,65 @@ def tab_recommendations(portfolios: tuple):
 # Risk & signals
 # ---------------------------------------------------------------------------
 
+def _score_status(ctx: dict, values: dict):
+    """Data-age warning and count of stocks without a score."""
+    last, warning = signals_mod.data_age(ctx.get("md"), values)
+    if warning:
+        st.warning(warning)
+    out = signals_mod.excluded(ctx.get("signals"))
+    note = f"Market data last updated {last:%Y-%m-%d}." if last is not None else ""
+    if not out.empty:
+        note += (f" {len(out)} name(s) have no Score (too little data, or funds) and are treated as neutral: "
+                 f"{', '.join(out.index)}. See Risk & signals.")
+    if note:
+        st.caption(note.strip())
+
+
+def _signals_section(ctx: dict, h: pd.DataFrame):
+    values = ctx["values"]
+    weights = signals_mod.group_weights(values)
+    last, warning = signals_mod.data_age(ctx["md"], values)
+    if warning:
+        st.warning(warning)
+    st.caption(
+        "Score runs from -100 to +100; 0 means no positive or negative evidence. It ranks names by attractiveness "
+        "over the next 3-6 months; it is not a return forecast or a trading instruction. "
+        f"Groups: Fundamentals {weights['fundamentals']:.0%}, Momentum {weights['momentum']:.0%}, "
+        f"Risk {weights['risk']:.0%} (penalty only), Analysts {weights['analysts']:.0%}. Each input is judged on "
+        "the stock's own numbers and against at least three Bloomberg peers, half each. Missing inputs count as 0. "
+        f"Stocks below {P.get(values, 'signals.min_coverage_pct'):.0f}% coverage are not rated. "
+        + (f"Market data last updated {last:%Y-%m-%d}." if last is not None else ""))
+    sigs = ctx["signals"].join(h[["Description"]], how="left")
+    groups = [g.label for g in signals_mod.GROUPS]
+    first = ["Description", "Score", *groups, "Coverage", "Missing inputs", "Absolute score", "Peer score",
+             "Bloomberg peer count", "Peer signals available", "Flags"]
+    first = [c for c in first if c in sigs.columns]
+    rated = sigs.loc[sigs["Rating status"].eq("Rated")]
+    rated = rated[first + [c for c in rated.columns if c not in first and c != "Rating status"]]
+    rated = rated.sort_values("Score", ascending=False)
+    points = rated[["Score", *groups]]
+    st.dataframe(rated, width="stretch",
+                 column_config={**{k: PCT for k in ("Momentum 6m", "EPS revision", "Rel. strength", "vs 6m MA",
+                                                    "Drawdown 52w")},
+                                **{k: ui.bar_column(points, "%+.0f", signed=True) for k in points.columns},
+                                "Absolute score": st.column_config.NumberColumn(format="%+.0f"),
+                                "Peer score": st.column_config.NumberColumn(format="%+.0f"),
+                                "Coverage": st.column_config.NumberColumn(format="%.0f%%"),
+                                **{c: st.column_config.NumberColumn(format="%+.2f")
+                                   for c in ("Analyst chg 1W", "Analyst chg 4W", "Analyst chg 3M")},
+                                "Analyst rating": st.column_config.NumberColumn(format="%.2f")})
+    st.caption("Group columns add up to Score. Absolute and Peer score are the two halves (Score = their average).")
+    out = signals_mod.excluded(sigs).join(h[["Description"]], how="left")
+    st.markdown(f"**Not rated ({len(out)})**")
+    if out.empty:
+        st.caption("Every stock has enough data to be rated.")
+    else:
+        st.dataframe(out[["Description", "Rating status", "Coverage", "Missing inputs"]], width="stretch",
+                     column_config={"Coverage": st.column_config.NumberColumn(format="%.0f%%")})
+        st.caption("These names get no Score and are treated as neutral (0) by the trade engine: never an entry, "
+                   "never an exit on score.")
+
+
 def tab_risk(portfolios: tuple):
     st.header("Risk & signals")
     positions, ctx, _ = _prepare(portfolios, "risk")
@@ -664,16 +727,7 @@ def tab_risk(portfolios: tuple):
             st.dataframe(fb.join(h["Description"], how="left"), width="stretch")
 
     st.subheader("Signals")
-    st.caption("Score blends Absolute and Peer 50/50 when both are available. Each peer input needs at least "
-               "three Bloomberg peers with usable data. Peer-only names are never trade candidates.")
-    sigs = ctx["signals"].join(h[["Description"]], how="left")
-    first = ["Description", "Score", "Absolute score", "Peer score", "Bloomberg peer count", "Peer signals available"]
-    sigs = sigs[first + [col for col in sigs.columns if col not in first]].sort_values("Score")
-    scores = sigs[["Score", "Absolute score", "Peer score"]]
-    st.dataframe(sigs, width="stretch",
-                 column_config={**{k: PCT for k in ("Momentum 12-1m", "EPS revision", "Return (RS window)",
-                                                    "Rel. strength", "vs 200d MA", "Drawdown 52w")},
-                                **{k: ui.bar_column(scores, "%.2f", signed=True) for k in scores.columns}})
+    _signals_section(ctx, h)
     with st.expander("Bloomberg peer lists"):
         md = ctx["md"]
         rows = [{"Ticker": t, "Fetched (UTC)": entry.fetched_at.strftime("%Y-%m-%d %H:%M"),
@@ -993,15 +1047,23 @@ def tab_parameters():
     if b[2].button("Reset to defaults", width="stretch"):
         _set_params(P.defaults())
     b[3].download_button("Download JSON", width="stretch", file_name="equalizer_params.json", mime="application/json",
-                         data=json.dumps(P.normalize(values), indent=2, ensure_ascii=False).encode("utf-8"))
+                         data=json.dumps(P.to_saved(values), indent=2, ensure_ascii=False).encode("utf-8"))
+    notice = st.session_state.get("eq_params_notice")
+    if notice:
+        st.warning(notice)
 
     with st.expander("Load parameters from a JSON file"):
         up = st.file_uploader("Parameter file", type=["json"], key="eq_params_upload")
         if up is not None and st.button("Apply uploaded parameters"):
             try:
-                _set_params(json.load(up))
+                raw = json.load(up)
             except ValueError as exc:
                 st.error(f"Invalid JSON: {exc}")
+            else:
+                reset = []
+                uploaded = P.from_saved(raw if isinstance(raw, dict) else {}, reset)
+                st.session_state.eq_params_notice = P.reset_notice(reset)
+                _set_params(uploaded)
 
     for i, section in enumerate(P.SECTIONS):
         specs = [s for s in P.PARAM_SPECS if s.section == section]
@@ -1019,6 +1081,7 @@ def tab_parameters():
     if save_clicked:
         P.save(values)
         saved = values
+        st.session_state.eq_params_notice = ""
         st.success("Parameters saved.")
     if values != saved:
         st.info("Unsaved changes (active in this session only).")

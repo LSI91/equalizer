@@ -75,7 +75,9 @@ def test_stored_mode_runs_the_full_pipeline_without_network(stored, tmp_path, mo
         md, ctx, eng = _run_pipeline(positions, P.defaults())
     assert md.as_of == AS_OF
     assert md.history["PX_LAST"].index.max() == pd.Timestamp(AS_OF)
-    assert ctx["signals"]["Score"].notna().all()
+    assert ctx["signals"]["Rating status"].eq("Rated").sum() >= 10
+    assert set(ctx["signals"].index[ctx["signals"]["Score"].isna()]) == {"ZTEC US Equity", "ZWLD SW Equity"}
+    assert ctx["signals"]["Analyst rating"].notna().sum() >= 10
     assert ctx["signals"]["Peer signals available"].gt(0).any()
     assert not eng["trades"].empty
 
@@ -142,6 +144,77 @@ def test_first_cloud_boot_auto_builds_the_demo_without_deadlocking(tmp_path, mon
             demo_dataset.ensure_built(str(tmp_path / "other"))
         finally:
             demo_dataset._building.active = False
+
+
+def _set_manifest(root, **changes):
+    path = os.path.join(root, ds.MANIFEST)
+    with open(path, encoding="utf-8") as fh:
+        manifest = json.load(fh)
+    manifest.update(changes)
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump(manifest, fh)
+
+
+def test_outdated_synthetic_demo_is_rebuilt_but_other_datasets_are_never_touched(tmp_path, monkeypatch, demo_root):
+    monkeypatch.setenv("EQUALIZER_DATA_MODE", "stored")
+    monkeypatch.delenv("EQUALIZER_DATASET_DIR", raising=False)
+    monkeypatch.delenv("EQUALIZER_DATASET_URL", raising=False)
+    monkeypatch.delenv("EQUALIZER_DEMO_AS_OF", raising=False)
+    default = str(tmp_path / "datasets" / "demo")
+    monkeypatch.setattr(runtime, "DEFAULT_DATASET_DIR", default)
+
+    # A demo built by the previous generator (no analyst data) is regenerated for its own as-of date.
+    shutil.copytree(demo_root, default)
+    _set_manifest(default, version="1+20250630")
+    assert demo_dataset.is_outdated(default)
+    assert runtime.dataset_dir() == default
+    manifest = json.load(open(os.path.join(default, ds.MANIFEST), encoding="utf-8"))
+    assert manifest["version"] == f"{demo_dataset.VERSION}+20250630" and manifest["as_of"] == AS_OF
+    assert ds.validate(default) == []
+
+    def no_build(*args, **kwargs):
+        pytest.fail("a dataset that is not an outdated synthetic demo was rebuilt")
+
+    monkeypatch.setattr(demo_dataset, "build", no_build)
+    assert runtime.dataset_dir() == default  # current demo: no rebuild
+    # Externally supplied data placed at the default location: another id, or non-synthetic provenance.
+    for changes in ({"dataset_id": "desk-export"},
+                    {"provenance": {"source": "bloomberg", "license": "internal", "redistribution": "internal"}}):
+        shutil.rmtree(default)
+        shutil.copytree(demo_root, default)
+        _set_manifest(default, version="1+20250630", **changes)
+        assert not demo_dataset.is_outdated(default)
+        assert runtime.dataset_dir() == default
+    # A configured dataset directory is never rebuilt, even when it is an outdated demo.
+    configured = str(tmp_path / "configured")
+    shutil.copytree(demo_root, configured)
+    _set_manifest(configured, version="1+20250630")
+    monkeypatch.setenv("EQUALIZER_DATASET_DIR", configured)
+    assert runtime.dataset_dir() == os.path.abspath(configured)
+    assert json.load(open(os.path.join(configured, ds.MANIFEST), encoding="utf-8"))["version"] == "1+20250630"
+
+
+def test_previously_deployed_dataset_without_analyst_data_still_rates_stocks(tmp_path, monkeypatch, demo_root):
+    legacy = str(tmp_path / "legacy")
+    shutil.copytree(demo_root, legacy)
+    with closing(sqlite3.connect(os.path.join(legacy, "market.db"))) as conn, conn:
+        conn.execute("DELETE FROM price_history WHERE field LIKE 'BEST_ANALYST%'")
+        conn.execute("DELETE FROM reference_snapshot WHERE field LIKE 'BEST_ANALYST%'")
+    manifest = json.load(open(os.path.join(legacy, ds.MANIFEST), encoding="utf-8"))
+    files = {kind: entry["path"] for kind, entry in manifest["files"].items()}
+    ds.write_manifest(legacy, dataset_id="desk-legacy", version="1", as_of=AS_OF,
+                      provenance=manifest["provenance"], files=files, seed=manifest["seed"])
+    monkeypatch.setenv("EQUALIZER_DATA_MODE", "stored")
+    monkeypatch.setenv("EQUALIZER_DATASET_DIR", legacy)
+    monkeypatch.setenv("EQUALIZER_WORKSPACE_ROOT", str(tmp_path / "workspaces"))
+    with runtime.use_workspace(str(tmp_path / "ws")):
+        positions = ph.concatenate_portfolio_csvs()
+        _, ctx, eng = _run_pipeline(positions, P.defaults())
+    signals = ctx["signals"]
+    assert signals["Analyst rating"].isna().all()
+    assert signals["Rating status"].eq("Rated").sum() >= 10
+    assert signals.loc[signals["Rating status"].eq("Rated"), "Coverage"].le(80.0 + 1e-9).all()
+    assert not eng["trades"].empty
 
 
 def test_manifest_rejects_tampering_missing_tables_and_lookahead(tmp_path):
@@ -452,6 +525,15 @@ def test_configuration_bundle_round_trip(stored, tmp_path):
         assert P.load()["risk.lookback_weeks"] == 60
         assert list(ov.load()["Underlying"]) == ["ZNVL US Equity"]
         assert overlay_config.list_named_configs() == ["mine"]
+        # A bundle exported before params were versioned: old scoring weights are dropped, the rest is kept.
+        legacy = json.loads(bundle)
+        legacy["params"] = {"signals.w_momentum": 5.0, "signals.w_trend": 1.0, "risk.lookback_weeks": 70}
+        parsed = user_data.parse_bundle(json.dumps(legacy))
+        assert parsed["params_reset"] == ["signals.w_momentum", "signals.w_trend"]
+        user_data.apply_bundle(parsed)
+        assert P.load()["risk.lookback_weeks"] == 70
+        assert P.load()["signals.w_momentum"] == P.SPECS_BY_KEY["signals.w_momentum"].default
+        assert json.loads(user_data.export_bundle())["params"][P.VERSION_KEY] == P.PARAMS_VERSION
     with pytest.raises(ValueError, match="format"):
         user_data.parse_bundle(b'{"format": "other"}')
 

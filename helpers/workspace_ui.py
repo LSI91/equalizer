@@ -8,6 +8,7 @@ import pandas as pd
 import streamlit as st
 
 from . import PortfolioHelpers as ph
+from . import params as P
 from . import runtime
 from . import user_data
 
@@ -107,6 +108,8 @@ def _config_section() -> None:
         parts = [p for p, v in (("parameters", parsed["params"]), ("overlay book", parsed["overlays"])) if v is not None]
         parts += [f"overlay config '{n}'" for n in parsed["overlay_configs"]]
         st.info("The file contains: " + (", ".join(parts) or "nothing to import") + ". Importing replaces them.")
+        if parsed["params_reset"]:
+            st.warning(P.reset_notice(parsed["params_reset"], ask_to_save=False))
         if parts and st.button("Import and replace", type="primary"):
             done = user_data.apply_bundle(parsed)
             st.toast("Imported " + ", ".join(done), icon=":material/check:")

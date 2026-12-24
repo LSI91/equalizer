@@ -2,9 +2,9 @@
 
 Every tunable value used by the engine is declared once in ``PARAM_SPECS``. The
 Parameters tab renders widgets from these specs, and the engine reads values
-through ``get``. Values persist to ``config/equalizer_params.json``; missing
-keys fall back to the defaults declared here, so new parameters can be added
-without migrating saved files.
+through ``get``. Values persist to ``config/equalizer_params.json`` with a
+``params_version``; missing keys fall back to the defaults declared here, and
+``migrate`` resets settings whose meaning changed in a newer version.
 """
 
 from __future__ import annotations
@@ -52,8 +52,8 @@ PARAM_SPECS: tuple[ParamSpec, ...] = (
               help="Share of the equity sleeve (equities + cash available) kept uninvested."),
     ParamSpec("portfolio.target_mode", S_PORT, "Target anchor", "select", "current", options=("current", "equal", "inverse_vol"),
               help="Starting point before signal tilts: current weights, equal weight, or inverse volatility."),
-    ParamSpec("portfolio.tilt_strength", S_PORT, "Signal tilt per unit score", "float", 0.20, 0.0, 2.0, 0.05,
-              help="Target = anchor x (1 + tilt x composite score)."),
+    ParamSpec("portfolio.tilt_at_full_score", S_PORT, "Signal tilt at a score of +/-100", "float", 1.0, 0.0, 2.0, 0.05,
+              help="Target = anchor x (1 + tilt x Score / 100), capped by the max relative tilt."),
     ParamSpec("portfolio.max_tilt_pct", S_PORT, "Max relative tilt (%)", "float", 50.0, 0.0, 100.0, 5.0,
               help="Caps the signal tilt relative to the anchor weight."),
     ParamSpec("portfolio.rebalance_band_pct", S_PORT, "Rebalancing band (weight pts)", "float", 1.0, 0.0, 10.0, 0.25,
@@ -62,10 +62,10 @@ PARAM_SPECS: tuple[ParamSpec, ...] = (
               100.0, 5.0, help="...or exceeds this share of the target weight (0 disables the relative band)."),
     ParamSpec("portfolio.rebalance_to", S_PORT, "Rebalance to", "select", "target", options=("target", "band_edge"),
               help="Trade all the way to target, or only back inside the band."),
-    ParamSpec("portfolio.exit_score", S_PORT, "Exit score threshold", "float", -1.5, -5.0, 0.0, 0.1,
-              help="Holdings with composite score below this get a target of zero."),
-    ParamSpec("portfolio.entry_score", S_PORT, "Entry score threshold (watchlist)", "float", 0.75, -2.0, 5.0, 0.1,
-              help="Watchlist names with composite score above this are proposed as new entries."),
+    ParamSpec("portfolio.exit_score_pts", S_PORT, "Exit score threshold (points)", "float", -40.0, -100.0, 0.0, 5.0,
+              help="Holdings with a Score below this get a target of zero. Unrated stocks count as 0."),
+    ParamSpec("portfolio.entry_score_pts", S_PORT, "Entry score threshold (watchlist, points)", "float", 25.0, -100.0,
+              100.0, 5.0, help="Watchlist names with a Score at or above this are proposed as new entries."),
     ParamSpec("portfolio.new_position_pct", S_PORT, "New position size (%)", "float", 1.5, 0.1, 10.0, 0.1),
     ParamSpec("portfolio.lock_structured_products", S_PORT, "Never trade structured products in the engine", "bool", True,
               help="Existing notes are kept at their current weight (they cannot be traded in shares)."),
@@ -101,18 +101,22 @@ PARAM_SPECS: tuple[ParamSpec, ...] = (
     ParamSpec("exec.max_trades", S_EXEC, "Max trades on the sheet", "int", 15, 1, 100, 1),
 
     # --- Signals -----------------------------------------------------------------
-    ParamSpec("signals.w_valuation", S_SIG, "Weight: valuation", "float", 1.0, 0.0, 5.0, 0.1,
-              help="Forward P/E vs its own history (cheaper = higher score)."),
-    ParamSpec("signals.w_momentum", S_SIG, "Weight: momentum (12-1m)", "float", 1.0, 0.0, 5.0, 0.1),
-    ParamSpec("signals.w_revisions", S_SIG, "Weight: EPS revisions", "float", 1.0, 0.0, 5.0, 0.1),
-    ParamSpec("signals.w_relative_strength", S_SIG, "Weight: recent return", "float", 0.5, 0.0, 5.0, 0.1),
-    ParamSpec("signals.w_trend", S_SIG, "Weight: trend (price vs 200d MA)", "float", 0.5, 0.0, 5.0, 0.1),
-    ParamSpec("signals.w_drawdown", S_SIG, "Weight: drawdown from 52w high", "float", 0.25, 0.0, 5.0, 0.05),
+    ParamSpec("signals.w_fundamentals", S_SIG, "Weight: fundamentals (%)", "float", 40.0, 0.0, 100.0, 5.0,
+              help="Valuation (forward P/E vs own history) and EPS revisions, half each."),
+    ParamSpec("signals.w_momentum", S_SIG, "Weight: momentum (%)", "float", 30.0, 0.0, 100.0, 5.0,
+              help="6-month return, relative strength vs the benchmark and trend vs the 6-month average, a third each."),
+    ParamSpec("signals.w_risk", S_SIG, "Weight: risk (%)", "float", 10.0, 0.0, 100.0, 5.0,
+              help="Drawdown from the 52-week high. Penalty only: never adds points."),
+    ParamSpec("signals.w_analysts", S_SIG, "Weight: analysts (%)", "float", 20.0, 0.0, 100.0, 5.0,
+              help="Consensus rating (half) and its 1W / 4W / 3M changes (a sixth each)."),
+    ParamSpec("signals.min_coverage_pct", S_SIG, "Minimum coverage to rate a stock (%)", "float", 60.0, 0.0, 100.0, 5.0,
+              help="Weighted share of inputs available (own and peer halves). Below this the stock gets no Score."),
+    ParamSpec("signals.price_days", S_SIG, "Momentum window (trading days)", "int", 126, 21, 260, 1,
+              help="Window for the return, relative strength and moving average (126 = about 6 months)."),
     ParamSpec("signals.valuation_years", S_SIG, "Valuation history (years)", "int", 3, 1, 10, 1),
     ParamSpec("signals.revisions_days", S_SIG, "Revisions window (days)", "int", 90, 20, 365, 5),
-    ParamSpec("signals.rs_days", S_SIG, "Relative strength window (days)", "int", 63, 10, 260, 1),
     ParamSpec("signals.drawdown_alert_pct", S_SIG, "Drawdown review alert (%)", "float", 25.0, 5.0, 90.0, 1.0),
-    ParamSpec("signals.z_clip", S_SIG, "Clip signal components at", "float", 3.0, 1.0, 10.0, 0.5),
+    ParamSpec("signals.stale_days", S_SIG, "Warn when market data is older than (days)", "int", 7, 1, 60, 1),
 
     # --- Volatility & structures ---------------------------------------------------
     ParamSpec("vol.history_years", S_VOL, "Vol percentile history (years)", "int", 2, 1, 10, 1),
@@ -235,7 +239,8 @@ def normalize(values: dict | None) -> dict:
     return out
 
 
-def load(path: str | None = None) -> dict:
+def load(path: str | None = None, notes: list | None = None) -> dict:
+    """Saved parameters (migrated from older versions); ``notes`` collects keys reset by the migration."""
     path = path or runtime.user_path("params", PARAMS_PATH)
     if not os.path.exists(path):
         return defaults()
@@ -244,14 +249,14 @@ def load(path: str | None = None) -> dict:
             raw = json.load(fh)
     except (OSError, ValueError):
         return defaults()
-    return normalize(raw)
+    return from_saved(raw if isinstance(raw, dict) else {}, notes)
 
 
 def save(values: dict, path: str | None = None) -> str:
     path = path or runtime.user_path("params", PARAMS_PATH)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8") as fh:
-        json.dump(normalize(values), fh, indent=2, ensure_ascii=False)
+        json.dump(to_saved(values), fh, indent=2, ensure_ascii=False)
     return path
 
 
@@ -259,6 +264,65 @@ def get(values: dict, key: str):
     if key in values:
         return values[key]
     return _copy(SPECS_BY_KEY[key].default)
+
+
+# ---------------------------------------------------------------------------
+# Saved-file versions
+# ---------------------------------------------------------------------------
+# 1 (unversioned): blended z-score signals. 2: simple Score in points (helpers/signals.py).
+PARAMS_VERSION = 2
+VERSION_KEY = "params_version"
+# Signal settings whose meaning survived the v2 Score model; every other scoring key is reset.
+_V2_KEPT_SIGNAL_KEYS = frozenset({"signals.valuation_years", "signals.revisions_days", "signals.drawdown_alert_pct"})
+_V2_SCORE_UNIT_KEYS = frozenset({"portfolio.tilt_strength", "portfolio.exit_score", "portfolio.entry_score",
+                                 "portfolio.tilt_at_full_score", "portfolio.exit_score_pts",
+                                 "portfolio.entry_score_pts"})
+
+
+def _saved_version(raw: dict) -> int:
+    try:
+        return int(raw.get(VERSION_KEY, 1))
+    except (TypeError, ValueError):
+        return 1
+
+
+def migrate(raw: dict | None) -> tuple[dict, list[str]]:
+    """Saved values -> current keys; also returns the legacy keys reset to defaults.
+
+    Scoring settings from an older model are discarded rather than reinterpreted: ``signals.w_momentum``
+    kept its name but changed meaning, and score thresholds changed units.
+    """
+    raw = dict(raw or {})
+    version = _saved_version(raw)
+    raw.pop(VERSION_KEY, None)
+    reset = []
+    if version < 2:
+        reset = sorted(k for k in raw if (k.startswith("signals.") and k not in _V2_KEPT_SIGNAL_KEYS)
+                       or k in _V2_SCORE_UNIT_KEYS)
+        for key in reset:
+            del raw[key]
+    return raw, reset
+
+
+def from_saved(raw: dict | None, notes: list | None = None) -> dict:
+    """Normalised values from a saved file, upload or bundle (any version); ``notes`` collects reset keys."""
+    values, reset = migrate(raw)
+    if notes is not None:
+        notes.extend(reset)
+    return normalize(values)
+
+
+def to_saved(values: dict) -> dict:
+    """Versioned form written to files, downloads and bundles."""
+    return {VERSION_KEY: PARAMS_VERSION, **normalize(values)}
+
+
+def reset_notice(reset_keys, *, ask_to_save: bool = True) -> str:
+    if not reset_keys:
+        return ""
+    text = ("Saved scoring settings from an earlier scoring model were reset to the current defaults: "
+            + ", ".join(reset_keys) + ".")
+    return text + (" Save the parameters to keep this migration." if ask_to_save else "")
 
 
 def parse_number_list(text: str) -> list[float]:

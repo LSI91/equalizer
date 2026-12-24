@@ -8,12 +8,15 @@ from . import params, runtime
 
 PERCENT = st.column_config.NumberColumn(format="percent")
 POINTS = st.column_config.NumberColumn(format="%+.2f")
+SCORE = st.column_config.NumberColumn(format="%+.0f")
 PERCENTILE = st.column_config.NumberColumn(format="%.0f")
 COLUMNS = {
-    **{c: PERCENT for c in ("Return 1D", "Return 1W", "Prior week", "Momentum 12-1m", "EPS 1D", "EPS 1W",
+    **{c: PERCENT for c in ("Return 1D", "Return 1W", "Prior week", "Momentum 6m", "EPS 1D", "EPS 1W",
                            "EPS revision", "1D", "1W")},
-    **{c: POINTS for c in ("Score", "Score 1D", "Score 1W", "Fwd P/E z (own hist)", "IV 3M", "Put skew 3M",
+    **{c: POINTS for c in ("Fwd P/E z (own hist)", "IV 3M", "Put skew 3M",
                           "VRP (IV1M-RV20)", *(f"{m} {h}" for m in daily.SNAPSHOT_METRICS for h in ("1D", "1W")))},
+    **{c: SCORE for c in ("Score", "Score 1D", "Score 1W")},
+    "Coverage": st.column_config.NumberColumn(format="%.0f%%"),
     "IV pct": PERCENTILE, "Skew pct": PERCENTILE,
     "EPS revision": st.column_config.NumberColumn("EPS revision (configured window)", format="percent"),
 }
@@ -64,9 +67,9 @@ def _radar(frame, horizon, limit):
     base = ["Description", "Sector", "Score", "Score 1D", "Score 1W"]
     scored = frame.dropna(subset=["Score"])
     with views[0]:
-        _table(scored.nlargest(limit, "Score"), base + ["Momentum 12-1m", "Fwd P/E"])
+        _table(scored.nlargest(limit, "Score"), base + ["Coverage", "Momentum 6m", "Fwd P/E"])
     with views[1]:
-        _table(scored.nsmallest(limit, "Score"), base + ["Momentum 12-1m", "Fwd P/E"])
+        _table(scored.nsmallest(limit, "Score"), base + ["Coverage", "Momentum 6m", "Fwd P/E"])
     with views[2]:
         moved = frame.loc[frame["Score mover"]].sort_values(f"Score {horizon}", key=abs, ascending=False)
         _table(moved.head(limit), base + ["Return 1D", "Return 1W", "Price as of"],
@@ -78,7 +81,7 @@ def _radar(frame, horizon, limit):
     with views[4]:
         reversal = frame.loc[frame["Momentum reversal"].ne("")].sort_values("Return 1W", key=abs, ascending=False)
         _table(reversal.head(limit), base + ["Momentum reversal", "Return 1W", "Prior week", "Price as of",
-                                           "Momentum 12-1m"])
+                                           "Momentum 6m"])
 
 
 def _drilldown(frame, destinations, can_recommend):
@@ -110,6 +113,10 @@ def render(history, frame, capture_time, dates, result, values, destinations, *,
     st.caption(f"Signal capture: {capture_time:%Y-%m-%d %H:%M}. "
                + " · ".join(f"{h} score/IV baseline: {d:%Y-%m-%d}" if d is not None
                             else f"{h} score/IV baseline: not yet available" for h, d in dates.items()))
+    incomparable = frame.attrs.get("score_incomparable") or []
+    if incomparable:
+        st.caption(f"{' and '.join(incomparable)} score changes are hidden: the baseline was scored with a different "
+                   "scoring model or scoring parameters. IV, skew and VRP changes are still shown.")
     with st.container(horizontal=True):
         source = st.selectbox("Stock universe", ["All", "Holdings", "Watchlist"], key="daily_source")
         sectors = st.multiselect("Sectors", sorted(frame["Sector"].unique()), key="daily_sectors",
@@ -165,7 +172,7 @@ def render(history, frame, capture_time, dates, result, values, destinations, *,
                                        "Price as of", "Score"])
     with st.expander("Screen rules and timing"):
         st.markdown(
-            f"- Show score changes of at least **{daily.SCORE_MOVE:.2f}** and valuation dislocations at "
+            f"- Show score changes of at least **{daily.SCORE_MOVE:.0f} points** and valuation dislocations at "
             f"**±{daily.VALUATION_Z:.1f}** standard deviations from the stock's own forward P/E history.\n"
             f"- A reversal is two opposite consecutive 5-observation returns, each at least "
             f"**{daily.REVERSAL_MOVE:.0%}** in magnitude. EPS flags start at **{daily.EPS_MOVE:.0%}** over "

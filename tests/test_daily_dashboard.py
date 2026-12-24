@@ -101,6 +101,32 @@ def test_snapshots_use_distinct_windows_and_comparable_score_inputs(capture, tmp
                  "1D", "2026-06-12", values)
 
 
+def test_score_changes_need_the_same_scoring_model_and_parameters(capture, tmp_path):
+    _, _, values, names, _, frame = capture
+    assert (frame["Score model"] == daily.signals.MODEL_VERSION).all()
+    assert frame["Score params"].nunique() == 1
+    assert daily.signals.fingerprint({**values, "signals.w_risk": 15.0}) != frame["Score params"].iloc[0]
+    assert daily.signals.fingerprint({**values, "signals.stale_days": 30}) == frame["Score params"].iloc[0]
+    db = str(tmp_path / "snapshots.db")
+    scope = daily.scope_key(names, values)
+    a = list(TICKERS)[0]
+    frame.loc[a, "Score"] = 20.0
+    legacy = frame.drop(columns=["Score model", "Score params"])  # captured before snapshots were stamped
+    legacy.loc[a, ["Score", "IV 3M"]] = [frame.at[a, "Score"] - 5.0, frame.at[a, "IV 3M"] - 2.0]
+    daily.save_snapshot(scope, "2026-06-11 17:00", legacy, db)
+    other = frame.copy()
+    other["Score params"] = "0123456789ab"
+    daily.save_snapshot(scope, "2026-06-05 17:00", other, db)
+    captures = daily.load_snapshots(scope, "2026-06-11", db)
+    enriched, dates = daily.add_changes(frame, "2026-06-12", captures)
+    assert dates == {"1D": pd.Timestamp("2026-06-11"), "1W": pd.Timestamp("2026-06-05")}
+    assert enriched["Score 1D"].isna().all() and enriched["Score 1W"].isna().all()
+    assert enriched.loc[a, "IV 3M 1D"] == pytest.approx(2.0)
+    assert enriched.attrs["score_incomparable"] == ["1D", "1W"]
+    same, _ = daily.add_changes(frame, "2026-06-12", {pd.Timestamp("2026-06-11"): (pd.Timestamp("2026-06-11"), frame)})
+    assert same.loc[a, "Score 1D"] == pytest.approx(0.0) and same.attrs["score_incomparable"] == []
+
+
 def test_top_ideas_keep_engine_rank_and_reject_off_sheet_or_ineligible_structures(capture):
     md, _, values, _, _, frame = capture
     a, b, c = list(TICKERS)[:3]
