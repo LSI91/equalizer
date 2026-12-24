@@ -24,14 +24,14 @@ SECTORS = {f"{code} US Equity": name for code, name in (
 )}
 PULSE_TICKERS = tuple(MARKETS) + tuple(SECTORS)
 PULSE_FIELD = "PX_LAST_SPLIT_ADJ"
-SCORE_MOVE = 0.25
+SCORE_MOVE = 10.0  # score points
 VALUATION_Z = 1.5
 REVERSAL_MOVE = 0.02
 EPS_MOVE = 0.02
 VRP_MOVE = 5.0
 SNAPSHOT_METRICS = ("Score", "IV 3M", "Put skew 3M", "VRP (IV1M-RV20)")
-NUMERIC_FIELDS = (*SNAPSHOT_METRICS, "Fwd P/E", "Fwd P/E z (own hist)", "Momentum 12-1m", "EPS revision",
-                  "Peer signals available", "IV pct", "Skew pct", "Return 1D", "Return 1W", "Prior week",
+NUMERIC_FIELDS = (*SNAPSHOT_METRICS, "Fwd P/E", "Fwd P/E z (own hist)", "Momentum 6m", "EPS revision",
+                  "Peer signals available", "Coverage", "IV pct", "Skew pct", "Return 1D", "Return 1W", "Prior week",
                   "EPS 1D", "EPS 1W")
 _SNAPSHOT_SCHEMA = """
     CREATE TABLE IF NOT EXISTS daily_signal_snapshots (
@@ -112,8 +112,8 @@ def capture(ctx: dict, names: dict) -> pd.DataFrame:
     frame = h.loc[ix, ["Description", "Sector"]].copy()
     frame["Universe"] = frame.index.map(names)
     frame["Sector"] = frame["Sector"].fillna("Other")
-    frame = frame.join(sig.reindex(columns=["Score", "Fwd P/E", "Fwd P/E z (own hist)", "Momentum 12-1m",
-                                            "EPS revision", "Peer signals available"]))
+    frame = frame.join(sig.reindex(columns=["Score", "Fwd P/E", "Fwd P/E z (own hist)", "Momentum 6m",
+                                            "EPS revision", "Peer signals available", "Coverage"]))
     frame = frame.join(vt.reindex(columns=["IV 3M", "IV pct", "Put skew 3M", "Skew pct", "VRP (IV1M-RV20)",
                                            "Options liquid", "Next earnings"]))
     frame["Next earnings"] = pd.to_datetime(frame["Next earnings"], errors="coerce").dt.strftime("%Y-%m-%d")
@@ -184,7 +184,8 @@ def load_snapshots(scope: str, as_of, db_path=None) -> dict[pd.Timestamp, tuple[
     out = {}
     for day, ts, payload in rows:
         frame = pd.DataFrame(**json.loads(payload))
-        frame[list(NUMERIC_FIELDS)] = frame[list(NUMERIC_FIELDS)].apply(pd.to_numeric)
+        frame = frame.reindex(columns=frame.columns.union(NUMERIC_FIELDS, sort=False))
+        frame[list(NUMERIC_FIELDS)] = frame[list(NUMERIC_FIELDS)].apply(pd.to_numeric, errors="coerce")
         out[pd.Timestamp(day)] = pd.Timestamp(ts), frame
     return out
 
@@ -221,8 +222,8 @@ def screen(frame: pd.DataFrame, horizon: str, as_of, values: dict) -> pd.DataFra
     out.loc[z >= VALUATION_Z, "Valuation dislocation"] = "Premium"
     out["Score mover"] = out[f"Score {horizon}"].abs() >= SCORE_MOVE
     out["Score flag"] = np.select(
-        [out["Score"] <= params.get(values, "portfolio.exit_score"),
-         out["Score"] >= params.get(values, "portfolio.entry_score")],
+        [out["Score"] <= params.get(values, "portfolio.exit_score_pts"),
+         out["Score"] >= params.get(values, "portfolio.entry_score_pts")],
         ["Below exit threshold", "Above entry threshold"], default="",
     )
     out["EPS mover"] = out[f"EPS {horizon}"].abs() >= EPS_MOVE
@@ -287,9 +288,9 @@ def top_ideas(frame: pd.DataFrame, horizon: str, earnings_days: int) -> pd.DataF
     for t, r in frame.iterrows():
         drivers = []
         if r["Score mover"]:
-            drivers.append(f"Score {r[f'Score {horizon}']:+.2f} {horizon}")
+            drivers.append(f"Score {r[f'Score {horizon}']:+.0f} {horizon}")
         elif r["Score flag"]:
-            drivers.append(f"{r['Score flag']}: {r['Score']:+.2f}")
+            drivers.append(f"{r['Score flag']}: {r['Score']:+.0f}")
         if r["Valuation dislocation"]:
             drivers.append(f"{r['Valuation dislocation']}: P/E z {r['Fwd P/E z (own hist)']:+.1f}")
         if r["Momentum reversal"]:

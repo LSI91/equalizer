@@ -75,7 +75,9 @@ def test_stored_mode_runs_the_full_pipeline_without_network(stored, tmp_path, mo
         md, ctx, eng = _run_pipeline(positions, P.defaults())
     assert md.as_of == AS_OF
     assert md.history["PX_LAST"].index.max() == pd.Timestamp(AS_OF)
-    assert ctx["signals"]["Score"].notna().all()
+    assert ctx["signals"]["Rating status"].eq("Rated").sum() >= 10
+    assert set(ctx["signals"].index[ctx["signals"]["Score"].isna()]) == {"ZTEC US Equity", "ZWLD SW Equity"}
+    assert ctx["signals"]["Analyst rating"].notna().sum() >= 10
     assert ctx["signals"]["Peer signals available"].gt(0).any()
     assert not eng["trades"].empty
 

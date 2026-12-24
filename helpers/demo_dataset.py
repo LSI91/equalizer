@@ -26,7 +26,7 @@ from .daily_dashboard import PULSE_TICKERS
 from .put_spread_overlay import market_data as omd
 
 DATASET_ID = "equalizer-demo"
-VERSION = "1"
+VERSION = "2"
 HISTORY_YEARS = 5
 OVERLAY_YEARS = 6
 PROVENANCE = {
@@ -179,11 +179,23 @@ def _snapshot_rows(values: dict[str, dict], as_of: str, stamp: str) -> list:
     return rows
 
 
-def _build_market_db(path: str, model: _Model, as_of: dt.date) -> dict:
+def _analyst_ratings(rng: np.random.Generator, dates: pd.DatetimeIndex) -> pd.Series:
+    """Consensus rating (5 = buy .. 1 = sell) that changes on a few days, stored only on change days like Bloomberg."""
+    level = float(rng.uniform(3.3, 4.7))
+    values = {dates[0]: round(level, 2)}
+    for d in dates[1:]:
+        if rng.random() < 0.04:
+            level = float(np.clip(level + rng.normal(0.0, 0.08), 1.0, 5.0))
+            values[d] = round(level, 2)
+    return pd.Series(values)
+
+
+def _build_market_db(path: str, model: _Model, as_of: dt.date, analyst_seed: int = 0) -> dict:
     """Write market.db; returns ``(holdings, fx)`` describing held securities and as-of CHF rates."""
     dates = model.dates
     stamp = f"{as_of.isoformat()}T18:00:00+00:00"
     rng = model.rng
+    analyst_rng = np.random.default_rng(analyst_seed)  # separate stream: the other series stay unchanged
     rows: list = []
     snap: dict[str, dict] = {}
     holdings: dict[str, dict] = {}
@@ -205,6 +217,17 @@ def _build_market_db(path: str, model: _Model, as_of: dt.date) -> dict:
                 series.update({"BEST_PE_RATIO": pe, **iv})
             for field, vals in series.items():
                 _write_series(conn, rows, tkr, field, dates, vals, stamp)
+            ratings = _analyst_ratings(analyst_rng, dates)
+            _write_series(conn, rows, tkr, "BEST_ANALYST_RATING", pd.DatetimeIndex(ratings.index), ratings.values, stamp)
+
+            def rating_on(day: pd.Timestamp, _r=ratings) -> float:
+                return float(_r[_r.index <= day].iloc[-1])
+
+            today_ts = pd.Timestamp(as_of)
+            analyst = {"BEST_ANALYST_RATING": rating_on(today_ts)}
+            for field, lag in (("BEST_ANALYST_REC_1WK_CHG", 7), ("BEST_ANALYST_REC_4WK_CHG", 28),
+                               ("BEST_ANALYST_REC_3MO_CHG", 91)):
+                analyst[field] = round(rating_on(today_ts) - rating_on(today_ts - pd.Timedelta(days=lag)), 2)
             last = float(px[-1])
             next_earn = as_of + dt.timedelta(days=int(10 + rng.integers(0, 80)))
             next_ex = as_of + dt.timedelta(days=int(5 + rng.integers(0, 120)))
@@ -230,6 +253,7 @@ def _build_market_db(path: str, model: _Model, as_of: dt.date) -> dict:
                 "FREE_CASH_FLOW_YIELD": round(float(rng.uniform(0.5, 7.0)), 2),
                 "CUR_MKT_CAP": float(rng.uniform(5e9, 4e11)),
                 "ID_BB_GLOBAL_COMPANY": str(9_000_000 + i),
+                **analyst,
             }
             if not external:
                 holdings[tkr] = {"currency": ccy, "price": last, "isin": _isin(i), "name": name, "category": "Actions"}
@@ -389,7 +413,8 @@ def build(root: str, as_of: dt.date | str | None = None, *, seed: int = 20240607
     os.makedirs(parent, exist_ok=True)
     tmp = tempfile.mkdtemp(prefix=".building-", dir=parent)
     try:
-        holdings, fx = _build_market_db(os.path.join(tmp, "market.db"), _Model(as_of, HISTORY_YEARS, seed), as_of)
+        holdings, fx = _build_market_db(os.path.join(tmp, "market.db"), _Model(as_of, HISTORY_YEARS, seed), as_of,
+                                        analyst_seed=seed + 3)
         files = {"market_db": "market.db"}
         if overlay:
             _build_overlay_db(os.path.join(tmp, "overlay_market_data.db"), as_of, seed)

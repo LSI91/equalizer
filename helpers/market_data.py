@@ -27,6 +27,14 @@ IV_FIELDS = (
     "6MTH_IMPVOL_100.0%MNY_DF",
 )
 
+# Bloomberg consensus rating (5 = buy .. 1 = sell) and its changes in rating points.
+ANALYST_FIELDS = (
+    "BEST_ANALYST_RATING",
+    "BEST_ANALYST_REC_1WK_CHG",
+    "BEST_ANALYST_REC_4WK_CHG",
+    "BEST_ANALYST_REC_3MO_CHG",
+)
+
 SNAPSHOT_FIELDS = IV_FIELDS + (
     "PX_LAST",
     "CRNCY",
@@ -49,12 +57,12 @@ SNAPSHOT_FIELDS = IV_FIELDS + (
     "FREE_CASH_FLOW_YIELD",
     "CUR_MKT_CAP",
     "ID_BB_GLOBAL_COMPANY",
-)
+) + ANALYST_FIELDS
 
 HIST_ATM = "3MTH_IMPVOL_100.0%MNY_DF"
 HIST_PUT = "3MTH_IMPVOL_90.0%MNY_DF"
 HIST_CALL = "3MTH_IMPVOL_110.0%MNY_DF"
-HISTORY_FIELDS = ("PX_LAST", HIST_ATM, HIST_PUT, HIST_CALL, "BEST_PE_RATIO", "BEST_EPS")
+HISTORY_FIELDS = ("PX_LAST", HIST_ATM, HIST_PUT, HIST_CALL, "BEST_PE_RATIO", "BEST_EPS", "BEST_ANALYST_RATING")
 
 
 @dataclass
@@ -195,6 +203,28 @@ def _fund_tickers(snapshot):
     return set(fields.index[fields.astype("string").str.strip().fillna("").ne("")])
 
 
+def build_peer_groups(peer_lists: dict, identity: pd.Series, funds, loaded) -> dict[str, tuple[str, ...]]:
+    """Bloomberg peer lists -> usable peers: no funds and one listing per issuer (``ID_BB_GLOBAL_COMPANY``)."""
+    by_label = {t.casefold(): t for t in loaded}
+
+    def issuer(ticker):
+        company = identity.get(ticker)
+        return company.strip() if isinstance(company, str) and company.strip() else ticker.casefold()
+
+    groups = {}
+    for ticker, entry in peer_lists.items():
+        seen = {issuer(ticker)}
+        group = []
+        for member in entry.tickers:
+            member = by_label.get(member.casefold(), member)
+            company = issuer(member)
+            if member not in funds and company not in seen:
+                group.append(member)
+                seen.add(company)
+        groups[ticker] = tuple(group)
+    return groups
+
+
 def _load_peer_data(md, tickers, loaded, start, end, session, db_path, force):
     funds = _fund_tickers(md.snapshot)
     targets = [t for t in tickers if t not in funds]
@@ -205,7 +235,7 @@ def _load_peer_data(md, tickers, loaded, start, end, session, db_path, force):
     by_label = {t.casefold(): t for t in loaded}
     external = [t for t in members if t.casefold() not in by_label]
     try:
-        ext_snap = _snapshot(external, ("ID_BB_GLOBAL_COMPANY", "FUND_TYP", "BEST_PE_RATIO"))
+        ext_snap = _snapshot(external, ("ID_BB_GLOBAL_COMPANY", "FUND_TYP", "BEST_PE_RATIO") + ANALYST_FIELDS)
     except RuntimeError as exc:
         print(f"peers: Bloomberg reference refresh failed: {exc}")
         return
@@ -215,27 +245,13 @@ def _load_peer_data(md, tickers, loaded, start, end, session, db_path, force):
     ])
     identity = identity.loc[~identity.index.duplicated(keep="last")]
     funds |= _fund_tickers(ext_snap)
-
-    def issuer(ticker):
-        company = identity.get(ticker)
-        return company.strip() if isinstance(company, str) and company.strip() else ticker.casefold()
-
-    for ticker, entry in md.peer_lists.items():
-        seen = {issuer(ticker)}
-        group = []
-        for member in entry.tickers:
-            member = by_label.get(member.casefold(), member)
-            company = issuer(member)
-            if member not in funds and company not in seen:
-                group.append(member)
-                seen.add(company)
-        md.peer_groups[ticker] = tuple(group)
+    md.peer_groups = build_peer_groups(md.peer_lists, identity, funds, loaded)
     used = {t for group in md.peer_groups.values() for t in group}
     external = [t for t in external if t in used]
     if external:
         # Peers only need enough history for the longest signal, not the portfolio risk/IV lookback.
         since = max(pd.Timestamp(start), pd.Timestamp(end) - pd.DateOffset(months=18))
-        history = load_history(external, ["BEST_EPS"], since, end, session, db_path)
+        history = load_history(external, ["BEST_EPS", "BEST_ANALYST_RATING"], since, end, session, db_path)
         history.update(load_history(external, ["PX_LAST"], since, end, session, db_path, split_adjusted=True))
         md.peer_data = MarketData(snapshot=ext_snap.reindex(external), history=history, as_of=md.as_of)
 

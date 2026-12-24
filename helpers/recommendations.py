@@ -176,28 +176,29 @@ def compute_targets(h: pd.DataFrame, scores: pd.Series, cov: pd.DataFrame, betas
         anchor = w[held]
     anchor = anchor / anchor.sum() if anchor.sum() else anchor
 
-    k = float(P.get(values, "portfolio.tilt_strength"))
+    # Scores are points (-100..+100); unrated stocks (no score) are treated as neutral.
+    k = float(P.get(values, "portfolio.tilt_at_full_score"))
     m = float(P.get(values, "portfolio.max_tilt_pct")) / 100.0
     s = scores.reindex(anchor.index).fillna(0.0)
-    raw = anchor * (1.0 + k * s).clip(1.0 - m, 1.0 + m)
+    raw = anchor * (1.0 + k * s / 100.0).clip(1.0 - m, 1.0 + m)
     for t in raw.index:
-        if abs(s[t]) > 0.25 and k > 0:
-            _add_reason(reasons, t, f"Signal {'+' if s[t] > 0 else ''}{s[t]:.2f}")
+        if abs(s[t]) >= 10 and k > 0:
+            _add_reason(reasons, t, f"Score {s[t]:+.0f}")
 
-    exit_score = float(P.get(values, "portfolio.exit_score"))
+    exit_score = float(P.get(values, "portfolio.exit_score_pts"))
     for t in raw.index:
         if s[t] < exit_score:
             raw[t] = 0.0
-            _add_reason(reasons, t, f"Exit: score {s[t]:.2f} < {exit_score:.2f}")
+            _add_reason(reasons, t, f"Exit: score {s[t]:+.0f} < {exit_score:+.0f}")
 
     fixed = {}
-    entry_score = float(P.get(values, "portfolio.entry_score"))
+    entry_score = float(P.get(values, "portfolio.entry_score_pts"))
     new_w = float(P.get(values, "portfolio.new_position_pct")) / 100.0
     for t in h.index[tradable & h["Watchlist"]]:
         sc = scores.get(t)
         if pd.notna(sc) and sc >= entry_score:
             fixed[t] = new_w
-            _add_reason(reasons, t, f"Entry: score {sc:.2f} >= {entry_score:.2f}")
+            _add_reason(reasons, t, f"Entry: score {sc:+.0f} >= {entry_score:+.0f}")
     for t, v in _overrides(values).items():
         if t in h.index and tradable.get(t, False):
             fixed[t] = v
