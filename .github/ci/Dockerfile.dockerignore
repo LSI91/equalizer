@@ -1,0 +1,6 @@
+*
+!requirements.txt
+!.github/
+!.github/ci/
+!.github/ci/Dockerfile
+!.github/ci/test-requirements.txt
