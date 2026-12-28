@@ -35,7 +35,11 @@ from helpers import ui
 from helpers import vol as vol_mod
 
 # Cleared when the portfolio selection changes.
-SELECTION_STATE_KEYS = ("eq_md", "eq_md_sig", "eq_md_loaded_at", "eq_ctx", "eq_ctx_key", "eq_res", "eq_res_key")
+SELECTION_STATE_KEYS = ("eq_md", "eq_md_sig", "eq_md_loaded_at", "eq_md_portfolios",
+                        "eq_ctx", "eq_ctx_key", "eq_res", "eq_res_key")
+_DAILY_CAPTURE_KEYS = ("daily_live", "daily_live_key", "daily_saved_key")
+_DASHBOARD_WIDGET_KEYS = ("daily_horizon", "daily_limit", "daily_source", "daily_sectors", "daily_search",
+                          "daily_earnings", "daily_liquid", "daily_focus")
 PARAM_WIDGET_PREFIX = "eqp_"
 
 PCT = st.column_config.NumberColumn(format="percent")
@@ -80,22 +84,84 @@ def _show_error(prefix: str, exc: Exception):
         st.text(traceback.format_exc())
 
 
-def _refresh_market(positions, *, refresh_peers=False):
+def invalidate_market():
+    """Discard a capture and everything derived from it in this session."""
+    for key in SELECTION_STATE_KEYS + _DAILY_CAPTURE_KEYS:
+        st.session_state[key] = None
+
+
+def market_compatible(positions: pd.DataFrame, portfolios: tuple) -> bool:
+    """A capture is usable only for its selection, data universe and runtime day."""
+    state = st.session_state
+    loaded_at = state.get("eq_md_loaded_at")
+    if state.get("eq_md") is None or loaded_at is None or state.get("eq_md_portfolios") != tuple(portfolios):
+        return False
+    try:
+        timestamp = pd.Timestamp(loaded_at)
+        if pd.isna(timestamp) or timestamp.tz is not None or timestamp.normalize() != runtime.today():
+            return False
+    except (TypeError, ValueError, OverflowError):
+        return False
+    return state.get("eq_md_sig") == ec.data_signature(positions, _values(), _overlay_df())
+
+
+def _reconcile_focus(names):
+    valid = set(names)
+    saved = dict(st.session_state.get("eq_dashboard_widgets") or {})
+    if saved.get("daily_focus") not in valid:
+        saved.pop("daily_focus", None)
+    st.session_state.eq_dashboard_widgets = saved
+    for key in ("daily_focus", "daily_focus_rec", "daily_focus_risk", "daily_focus_vol"):
+        if st.session_state.get(key) not in valid:
+            st.session_state.pop(key, None)
+
+
+def _restore_dashboard_widgets(frame):
+    saved = dict(st.session_state.get("eq_dashboard_widgets") or {})
+    if not frame.empty:
+        sectors = set(frame["Sector"].unique())
+        if "daily_sectors" in saved:
+            saved["daily_sectors"] = [s for s in saved["daily_sectors"] if s in sectors]
+        if saved.get("daily_focus") not in frame.index:
+            saved.pop("daily_focus", None)
+        if "daily_sectors" in st.session_state:
+            st.session_state.daily_sectors = [s for s in st.session_state.daily_sectors if s in sectors]
+        if st.session_state.get("daily_focus") not in frame.index:
+            st.session_state.pop("daily_focus", None)
+    st.session_state.eq_dashboard_widgets = saved
+    for key, value in saved.items():
+        if key not in st.session_state:
+            st.session_state[key] = value
+
+
+def _save_dashboard_widgets():
+    saved = dict(st.session_state.get("eq_dashboard_widgets") or {})
+    for key in _DASHBOARD_WIDGET_KEYS:
+        if key in st.session_state:
+            value = st.session_state[key]
+            saved[key] = list(value) if isinstance(value, list) else value
+    st.session_state.eq_dashboard_widgets = saved
+
+
+def _refresh_market(positions, portfolios, *, refresh_peers=False):
     values, odf = _values(), _overlay_df()
+    invalidate_market()
     md = ec.load_market(positions, values, odf, session=dc.bloomberg_session(), refresh_peers=refresh_peers)
+    if md is None:
+        raise ValueError("Market data loader returned no capture.")
     st.session_state.eq_md = md
     st.session_state.eq_md_sig = ec.data_signature(positions, values, odf)
     st.session_state.eq_md_loaded_at = runtime.now()
-    st.session_state.eq_ctx_key = None
-    st.session_state.eq_res_key = None
+    st.session_state.eq_md_portfolios = tuple(portfolios)
 
 
-def market_panel(positions: pd.DataFrame, key: str):
+def market_panel(positions: pd.DataFrame, key: str, portfolios: tuple):
     """Load / refresh button and status line; returns the MarketData or None."""
-    values = _values()
-    odf = _overlay_df()
-    sig = ec.data_signature(positions, values, odf)
     md = st.session_state.eq_md
+    if md is not None and not market_compatible(positions, portfolios):
+        invalidate_market()
+        md = None
+        st.warning("Market data is no longer compatible with the selection or current day; load it again.")
     refresh_peers = False
     stored = runtime.is_stored()
     if key in ("rec", "risk"):
@@ -123,20 +189,16 @@ def market_panel(positions: pd.DataFrame, key: str):
                 st.info("Market data not loaded: click to fetch the Bloomberg snapshot (IVs, events, liquidity) "
                         "and the stored price / IV histories.")
         else:
-            msg = f"Market data loaded at {st.session_state.eq_md_loaded_at:%H:%M:%S}."
-            if st.session_state.eq_md_sig != sig:
-                st.warning(msg + " The universe or history window changed (watchlist, overlays, benchmark, factors "
-                                 "or lookback): refresh to include it.")
-            else:
-                st.caption(msg)
+            st.caption(f"Market data loaded at {st.session_state.eq_md_loaded_at:%H:%M:%S}.")
     if clicked or refresh_peers:
         with st.spinner("Reading the stored dataset..." if stored else
                         "Loading Bloomberg data (a new universe can take about a minute)..."):
             try:
-                _refresh_market(positions, refresh_peers=refresh_peers)
+                _refresh_market(positions, portfolios, refresh_peers=refresh_peers)
             except Exception as exc:  # noqa: BLE001 - surfaced to the user
+                invalidate_market()
                 _show_error("Market data load failed", exc)
-                return st.session_state.eq_md
+                return None
         # The controls above were drawn before the load; redraw so they show the loaded state.
         st.rerun()
     return st.session_state.eq_md
@@ -144,11 +206,12 @@ def market_panel(positions: pd.DataFrame, key: str):
 
 def _context(positions: pd.DataFrame, portfolios: tuple):
     md = st.session_state.eq_md
-    if md is None:
+    if not market_compatible(positions, portfolios):
+        invalidate_market()
         return None
     values = _values()
     odf = _overlay_df()
-    key = _hash(st.session_state.eq_md_loaded_at, portfolios, values, odf.to_json())
+    key = _hash(st.session_state.eq_md_loaded_at, portfolios, positions.to_json(), values, odf.to_json())
     if st.session_state.eq_ctx_key != key or st.session_state.eq_ctx is None:
         with st.spinner("Analysing portfolio..."):
             st.session_state.eq_ctx = ec.analyse(md, positions, values, None, odf)
@@ -170,14 +233,19 @@ def _result(ctx: dict):
 def _prepare(portfolios: tuple, key: str, need_result: bool = False):
     """(positions, ctx, result) for the current selection; ctx/result None until data is loaded."""
     positions = _positions(portfolios)
+    from helpers import daily_dashboard as daily
+    _reconcile_focus(daily.universe(positions, _values()))
     if positions.empty and (key == "rec" or not P.get(_values(), "portfolio.watchlist")):
+        if st.session_state.eq_md is not None and not market_compatible(positions, portfolios):
+            invalidate_market()
         st.warning("No equity positions in the selected portfolios.")
         return positions, None, None
-    if market_panel(positions, key) is None:
+    if market_panel(positions, key, portfolios) is None or not market_compatible(positions, portfolios):
+        invalidate_market()
         return positions, None, None
     try:
         ctx = _context(positions, portfolios)
-        res = _result(ctx) if need_result else None
+        res = _result(ctx) if need_result and ctx is not None else None
     except Exception as exc:  # noqa: BLE001 - surfaced to the user
         _show_error("Analysis failed", exc)
         return positions, None, None
@@ -197,6 +265,9 @@ def tab_daily_dashboard(portfolios: tuple, destinations: dict):
     day = runtime.today()
     positions = _positions(portfolios) if portfolios else pd.DataFrame()
     names = daily.universe(positions, values)
+    _reconcile_focus(names)
+    if st.session_state.eq_md is not None and not market_compatible(positions, portfolios):
+        invalidate_market()
     if st.button("Refresh dashboard", type="primary", key="daily_refresh"):
         with st.spinner("Reading stored market and stock data..." if stored
                         else "Refreshing Bloomberg market and stock data..."):
@@ -208,21 +279,23 @@ def tab_daily_dashboard(portfolios: tuple, destinations: dict):
                     daily.pulse_history(day, refresh=True, session=session)
                 view.cached_pulse.clear()
             except Exception as exc:
+                invalidate_market()
                 st.warning(f"Market refresh unavailable: {exc}")
             else:
                 if names:
                     try:
-                        _refresh_market(positions)
+                        _refresh_market(positions, portfolios)
                     except Exception as exc:
+                        invalidate_market()
                         st.warning(f"Stock refresh unavailable: {exc}")
+                else:
+                    invalidate_market()
     history = view.cached_pulse(day)
     frame, result, captured, dates = pd.DataFrame(), None, None, {}
     if names:
         scope = daily.scope_key(names, values)
         loaded_at = st.session_state.eq_md_loaded_at
-        current = (loaded_at is not None and pd.Timestamp(loaded_at).normalize() == day
-                   and st.session_state.eq_md_sig == ec.data_signature(positions, values, _overlay_df()))
-        if current:
+        if market_compatible(positions, portfolios):
             try:
                 ctx = _context(positions, portfolios)
                 if ctx is not None:
@@ -252,7 +325,9 @@ def tab_daily_dashboard(portfolios: tuple, destinations: dict):
             st.info("Showing the last saved signal capture. Refresh for current quotes and engine-backed trades.")
         if captured is not None:
             frame, dates = daily.add_changes(frame, captured, snapshots)
+    _restore_dashboard_widgets(frame)
     view.render(history, frame, captured, dates, result, values, destinations, can_recommend=bool(portfolios))
+    _save_dashboard_widgets()
 
 
 def _weights(ctx: dict) -> pd.Series:
