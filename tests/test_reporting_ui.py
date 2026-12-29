@@ -1,6 +1,7 @@
 import socket
 from unittest.mock import Mock
 
+import pandas as pd
 import streamlit as st
 from streamlit.testing.v1 import AppTest
 from streamlit.util import calc_hash
@@ -139,3 +140,43 @@ def test_empty_positions_generate_reduced_report(app_env, monkeypatch):
     assert app.session_state["report_pdf"].startswith(b"%PDF")
     assert "No equity positions" in app.session_state["report_snapshot"].notice
     load.assert_not_called()
+
+
+def test_report_reuses_only_matching_recommendations_and_invalidates_download(app_env):
+    _, _, load, _, recommend = app_env
+    app = start()
+    app.button(key="daily_refresh").click().run()
+    assert not app.exception
+    assert recommend.call_count == 1
+    original_key = app.session_state["eq_res_key"]
+    original_trades = app.session_state["eq_res"]["trades"].copy()
+    app._page_hash = calc_hash("report")
+    app.run()
+    app.button(key="report_generate").click().run()
+    assert not app.exception
+    pd.testing.assert_frame_equal(app.session_state["report_snapshot"].recommendation["trades"], original_trades)
+    assert load.call_count == 1 and recommend.call_count == 1
+
+    app.session_state["eq_md_generation"] += 1
+    app.run()
+    assert app.session_state["report_pdf"] is None
+    app.button(key="report_generate").click().run()
+    assert app.session_state["report_snapshot"].recommendation is None
+    assert not app.session_state["report_snapshot"].discovery.empty
+
+    app.session_state["eq_md_generation"] -= 1
+    app.session_state["eq_res_key"] = original_key
+    values = dict(app.session_state["eq_params"])
+    values["portfolio.cash_available_chf"] += 100
+    app.session_state["eq_params"] = values
+    app.run()
+    assert app.session_state["report_pdf"] is None
+    app.button(key="report_generate").click().run()
+    assert app.session_state["report_snapshot"].recommendation is None
+    assert load.call_count == 1 and recommend.call_count == 1
+
+    app.multiselect(key="selected_portfolios").set_value(["two.csv"]).run()
+    assert not app.exception
+    assert app.session_state["report_pdf"] is None
+    app.button(key="report_generate").click().run()
+    assert app.session_state["report_snapshot"].recommendation is None
