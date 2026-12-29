@@ -40,7 +40,7 @@ SELECTION_STATE_KEYS = ("eq_md", "eq_md_sig", "eq_md_loaded_at", "eq_md_portfoli
                         "eq_ctx", "eq_ctx_key", "eq_res", "eq_res_key")
 _DAILY_CAPTURE_KEYS = ("daily_live", "daily_live_key", "daily_saved_key")
 _DASHBOARD_WIDGET_KEYS = ("daily_horizon", "daily_limit", "daily_source", "daily_sectors", "daily_search",
-                          "daily_earnings", "daily_liquid", "daily_focus")
+                          "daily_earnings", "daily_liquid", "daily_focus", "daily_full_package")
 PARAM_WIDGET_PREFIX = "eqp_"
 
 PCT = st.column_config.NumberColumn(format="percent")
@@ -154,7 +154,7 @@ def _reconcile_focus(names):
     if saved.get("daily_focus") not in valid:
         saved.pop("daily_focus", None)
     st.session_state.eq_dashboard_widgets = saved
-    for key in ("daily_focus", "daily_focus_rec", "daily_focus_risk", "daily_focus_vol"):
+    for key in ("daily_focus", "daily_focus_rec", "daily_focus_risk", "daily_focus_vol", "daily_review_focus"):
         if st.session_state.get(key) not in valid:
             st.session_state.pop(key, None)
 
@@ -346,6 +346,7 @@ def tab_daily_dashboard(portfolios: tuple, destinations: dict):
                     invalidate_market()
     history = view.cached_pulse(day)
     frame, result, captured, dates = pd.DataFrame(), None, None, {}
+    ctx = None
     if names:
         scope = daily.scope_key(names, values)
         loaded_at = st.session_state.eq_md_loaded_at
@@ -364,11 +365,11 @@ def tab_daily_dashboard(portfolios: tuple, destinations: dict):
                     frame = st.session_state.daily_live
                     if not frame.empty:
                         captured = loaded_at
+                        if not positions.empty:
+                            result = _result(ctx)
                         if st.session_state.get("daily_saved_key") != key:
                             daily.save_snapshot(scope, captured, frame)
                             st.session_state.daily_saved_key = key
-                        if not positions.empty:
-                            result = _result(ctx)
                     else:
                         st.warning("No current Bloomberg stock quotes were returned for this screen.")
             except Exception as exc:
@@ -381,7 +382,8 @@ def tab_daily_dashboard(portfolios: tuple, destinations: dict):
             frame, dates = daily.add_changes(frame, captured, snapshots)
     _restore_dashboard_widgets(frame)
     _save_dashboard_widgets()
-    view.render(history, frame, captured, dates, result, values, destinations, can_recommend=bool(portfolios))
+    view.render(history, frame, captured, dates, ctx, result, values, destinations,
+                recommendation_renderer=render_recommendations, can_recommend=result is not None and ctx is not None)
     _save_dashboard_widgets()
 
 
@@ -547,28 +549,34 @@ def _alternative_charts(ids: list, by_id: dict, default: int, key: str):
                    "Greeks assume it has not yet been hit.")
 
 
-def tab_recommendations(portfolios: tuple):
-    st.header("Recommendations")
-    st.caption("Share trades first. Option or structured-note alternatives are proposed only where the vol regime "
-               "justifies them, and each one replaces its share trade when selected.")
-    _, ctx, res = _prepare(portfolios, "rec", need_result=True)
-    if res is None:
-        return
+def render_recommendations(ctx: dict, res: dict, *, focus: str | None = None, full_package: bool = False):
+    """Render focused idea review and/or the complete recommendation package."""
     values = _values()
     h = ctx["holdings"]
     trades = res["trades"]
     alts = res["alternatives"]
-    rb, ra = res["risk_before"] or {}, res["risk_after"] or {}
-    rkey = st.session_state.eq_res_key
-    focus = st.session_state.get("daily_focus_rec")
-    if focus in res["targets"].index:
-        with st.expander(f"Dashboard focus: {focus}", expanded=True):
+    if focus:
+        st.subheader(f"Focused review · {focus}")
+        if focus in res["targets"].index:
             st.dataframe(res["targets"].loc[[focus]], width="stretch")
             if not trades.empty and focus in trades["Ticker"].values:
                 st.dataframe(trades.loc[trades["Ticker"].eq(focus)], hide_index=True, width="stretch")
-            focused_alts = alt_mod.to_frame([a for a in alts if a["Ticker"] == focus])
-            if not focused_alts.empty:
-                st.dataframe(focused_alts, hide_index=True, width="stretch")
+        focused_alts = [alt for alt in alts if alt["Ticker"] == focus]
+        focused_frame = alt_mod.to_frame(focused_alts, eligible_only=False)
+        if not focused_frame.empty:
+            st.dataframe(focused_frame, hide_index=True, width="stretch")
+            by_id = {alt["Id"]: alt for alt in focused_alts}
+            ids = focused_frame["Id"].astype(int).tolist()
+            _alternative_charts(ids, by_id, ids[0], f"eq_focused_payoff_{st.session_state.eq_res_key}")
+        elif focus not in res["targets"].index and (trades.empty or focus not in trades["Ticker"].values):
+            st.info("No engine target, share trade or implementation alternative is available for this ticker.")
+    if not full_package:
+        return
+    st.header("Full recommendation package")
+    st.caption("Share trades first. Option or structured-note alternatives are proposed only where the vol regime "
+               "justifies them, and each one replaces its share trade when selected.")
+    rb, ra = res["risk_before"] or {}, res["risk_after"] or {}
+    rkey = st.session_state.eq_res_key
 
     c = st.columns(5)
     c[0].metric("Equity sleeve (CHF)", f"{ctx['sleeve']:,.0f}", border=True)
