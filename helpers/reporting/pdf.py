@@ -1,4 +1,4 @@
-"""Two-page portfolio review rendered from a frozen report snapshot."""
+"""Compact portfolio review rendered from a frozen report snapshot."""
 
 from io import BytesIO
 import math
@@ -38,8 +38,11 @@ def allocations(snapshot):
 
 def render(snapshot):
     out = BytesIO()
+    trades = snapshot.recommendation.get("trades", pd.DataFrame()) if snapshot.recommendation else pd.DataFrame()
+    has_opportunities = not snapshot.discovery.empty or not trades.empty
+    total = 3 if has_opportunities else 2
     with PdfPages(out) as pdf:
-        fig = layout.page("Current portfolio", snapshot, 1)
+        fig = layout.page("Current portfolio", snapshot, 1, total)
         h = held(snapshot)
         fig.text(.055, .795, "EQUITY SLEEVE  /  CHF", fontsize=9, weight="bold", color=layout.GREY)
         fig.text(.055, .747, number(snapshot.sleeve), fontsize=25, color=layout.NAVY, weight="bold")
@@ -64,10 +67,12 @@ def render(snapshot):
             fig.text(.055, .135, "Values above are position-file values, not current market valuations.",
                      fontsize=9, color=layout.GREY)
         fig.text(.055, .105, layout.short(snapshot.notice, 140), fontsize=8.5, color=layout.GREY)
+        if total == 2 and snapshot.opportunity_notice:
+            fig.text(.055, .077, layout.short(snapshot.opportunity_notice, 140), fontsize=8, color=layout.GREY)
         pdf.savefig(fig)
         plt.close(fig)
 
-        fig = layout.page("Allocation & risk", snapshot, 2)
+        fig = layout.page("Allocation & risk", snapshot, 2, total)
         fig.text(.055, .80, "Sector allocation (up to 8)", fontsize=13, color=layout.NAVY, weight="bold")
         alloc = allocations(snapshot)
         ax = fig.add_axes([.24, .25, .37, .48])
@@ -90,10 +95,80 @@ def render(snapshot):
         for i, (label, value) in enumerate(lines):
             fig.text(.67, .72 - i * .095, label, fontsize=9, color=layout.GREY)
             fig.text(.94, .72 - i * .095, value, fontsize=11, color=layout.NAVY, ha="right", weight="bold")
+        if not alloc.empty:
+            fig.text(.055, .18, layout.short(
+                f"Largest sector exposure: {alloc.index[0]} ({number(alloc.iloc[0], '.1%')} of sleeve).", 110),
+                fontsize=9, color=layout.NAVY)
+        if not snapshot.analysis.empty and "PE_RATIO" in snapshot.analysis:
+            verified = snapshot.analysis.set_index("Ticker")["PE_RATIO"].dropna()
+            for ticker in h.index:
+                if ticker in verified.index:
+                    value = verified.loc[ticker]
+                    if not isinstance(value, pd.Series) and number(value, ".2f") != "Unavailable":
+                        fig.text(.055, .155, layout.short(
+                            f"Portfolio analysis, verified against market snapshot: {ticker} P/E {number(value, '.2f')}.",
+                            110), fontsize=8, color=layout.GREY)
+                        break
         fig.text(.055, .13, "Allocation excludes cash; risk uses available historical CHF returns and existing analytics.",
                  fontsize=9, color=layout.GREY)
-        fig.text(.055, .105, "Data gaps and uncovered holdings may limit risk estimates. Figures are not investment advice.",
+        coverage = number(summary.get("covered_weight"), ".1%")
+        risk_note = (f"History covers {coverage} of sleeve weight; uncovered holdings may limit risk estimates."
+                     if coverage != "Unavailable" else "Data gaps may limit risk estimates. Figures are not investment advice.")
+        fig.text(.055, .105, risk_note,
                  fontsize=9, color=layout.GREY)
         pdf.savefig(fig)
         plt.close(fig)
+        if has_opportunities:
+            fig = layout.page("Opportunities & actions", snapshot, 3, total)
+            fig.text(.055, .817, "DISCOVERY  /  OBSERVATIONS & MODEL SIGNALS", fontsize=9,
+                     color=layout.TEAL, weight="bold")
+            fig.text(.055, .787, f"{snapshot.horizon} horizon; prior capture changes unavailable in this report.",
+                     fontsize=8, color=layout.GREY)
+            if not snapshot.ideas.empty:
+                for i, (_, idea) in enumerate(snapshot.ideas.head(4).iterrows()):
+                    y = .735 - i * .145
+                    fig.text(.055, y, layout.short(
+                        f"{idea['Ticker']}  |  {idea['Type']}  |  Score {number(idea['Score'], '+.0f')} pts", 66),
+                        fontsize=9, color=layout.NAVY, weight="bold")
+                    fig.text(.055, y - .033, layout.short(idea["Rationale"] or "No flagged rationale.", 76),
+                             fontsize=8, color=layout.GREY)
+                    ticker = idea["Ticker"]
+                    implementation = snapshot.discovery.at[ticker, "Options implementation"]
+                    fig.text(.055, y - .063, layout.short(
+                        f"Implementation: {implementation or idea['Potential trade']}", 76),
+                        fontsize=8, color=layout.NAVY)
+                    if idea["Event / option alerts"]:
+                        fig.text(.055, y - .092, layout.short(f"Alert: {idea['Event / option alerts']}", 76),
+                                 fontsize=8, color=layout.GREY)
+            elif not snapshot.discovery.empty:
+                fig.text(.055, .755, "No engine trades or research flags; available scores:", fontsize=8,
+                         color=layout.GREY)
+                scores = snapshot.discovery.sort_values("Score", ascending=False, kind="stable", na_position="last")
+                for i, (ticker, row) in enumerate(scores.head(4).iterrows()):
+                    fig.text(.055, .71 - i * .07, layout.short(
+                        f"{ticker}  |  {row['Universe']}  |  Score {number(row['Score'], '+.0f')} pts", 66),
+                        fontsize=9, color=layout.NAVY)
+            fig.text(.53, .817, "SHARE ENGINE  /  PROPOSED ACTIONS", fontsize=9,
+                     color=layout.TEAL, weight="bold")
+            if trades.empty:
+                fig.text(.53, .75, "No compatible ranked share actions available.", fontsize=9, color=layout.GREY)
+            else:
+                for i, (_, trade) in enumerate(trades.sort_values("Rank", kind="stable").head(4).iterrows()):
+                    y = .755 - i * .135
+                    fig.text(.53, y, layout.short(
+                        f"#{trade['Rank']}  {trade['Ticker']}  |  {trade['Action']} "
+                        f"{number(trade['Quantity'], ',.0f')} shares", 60),
+                        fontsize=9, color=layout.NAVY, weight="bold")
+                    status = "On sheet" if trade["On sheet"] else "Off sheet"
+                    fig.text(.53, y - .033, layout.short(f"{status}  |  {trade['Intent']}", 67),
+                             fontsize=8, color=layout.NAVY)
+                    fig.text(.53, y - .065, layout.short(trade["Rationale"] or "No rationale provided.", 67),
+                             fontsize=8, color=layout.GREY)
+            if snapshot.opportunity_notice:
+                fig.text(.055, .105, layout.short(snapshot.opportunity_notice, 140), fontsize=8, color=layout.GREY)
+            else:
+                fig.text(.055, .105, "Engine actions are proposals, not executed trades; research is not an approved trade.",
+                         fontsize=8, color=layout.GREY)
+            pdf.savefig(fig)
+            plt.close(fig)
     return out.getvalue()

@@ -7,7 +7,7 @@ TEAL = "#167d80"
 GREY = "#536477"
 
 
-def page(title, snapshot, number):
+def page(title, snapshot, number, total=2):
     fig = plt.figure(figsize=(11.69, 8.27), facecolor="white")
     fig.text(.055, .947, "EQUALIZER  /  PORTFOLIO REVIEW", color=TEAL, fontsize=9, weight="bold")
     fig.text(.055, .895, title, color=NAVY, fontsize=21, weight="bold")
@@ -15,7 +15,7 @@ def page(title, snapshot, number):
     identity = ", ".join(str(p) for p in snapshot.portfolios) or "No portfolio selected"
     fig.text(.055, .037, f"{short(identity, 65)}  |  Valuation: {snapshot.valuation_date or 'unavailable'}",
              fontsize=8, color=GREY)
-    fig.text(.945, .037, f"Captured {snapshot.captured_at:%Y-%m-%d %H:%M} local  |  {number} / 2",
+    fig.text(.945, .037, f"Captured {snapshot.captured_at:%Y-%m-%d %H:%M} local  |  {number} / {total}",
              ha="right", fontsize=8, color=GREY)
     return fig
 
