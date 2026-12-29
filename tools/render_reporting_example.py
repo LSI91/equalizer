@@ -1,7 +1,6 @@
 """Write a synthetic report and its page images for offline visual review."""
 
 import argparse
-from datetime import datetime
 from pathlib import Path
 import sys
 
@@ -9,9 +8,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import pypdfium2 as pdfium
 
-from helpers import overlays
-from helpers.reporting import pdf, snapshot
-from tests.test_equalizer import engine_values, synthetic_market, synthetic_positions
+from helpers.reporting import pdf
+from tests.test_reporting_pdf import trade_example
 
 
 def main():
@@ -19,9 +17,8 @@ def main():
     parser.add_argument("output_dir", type=Path)
     args = parser.parse_args()
     args.output_dir.mkdir(parents=True, exist_ok=True)
-    report = snapshot.capture(("Synthetic portfolio",), synthetic_positions(), engine_values(),
-                              overlays.empty_frame(), synthetic_market(), 1, datetime.now())
-    data = pdf.render(report)
+    report, _, _ = trade_example()
+    data = pdf.render(report, [1, 2], [10, 11])
     (args.output_dir / "report.pdf").write_bytes(data)
     document = pdfium.PdfDocument(data)
     for i, page in enumerate(document):
