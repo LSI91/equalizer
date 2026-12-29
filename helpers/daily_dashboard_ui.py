@@ -89,6 +89,12 @@ def _drilldown(frame, destinations, can_recommend):
         return
     with st.container(horizontal=True, vertical_alignment="bottom"):
         ticker = st.selectbox("Drill down by ticker", sorted(frame.index), key="daily_focus")
+        if ticker != st.session_state.get("eq_daily_focus"):
+            for code in ("rec", "risk", "vol"):
+                key = f"daily_focus_{code}"
+                if st.session_state.get(key) != ticker:
+                    st.session_state.pop(key, None)
+            st.session_state.eq_daily_focus = ticker
         for code, label in (("risk", "Open Risk & signals"), ("vol", "Open Vol dashboard"),
                             ("rec", "Open Recommendations")):
             if code in destinations and st.button(label, key=f"daily_open_{code}",
