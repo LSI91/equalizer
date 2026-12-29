@@ -72,33 +72,46 @@ eqt.init_state()
 
 
 def _clear_selection_dependent_results():
-    for key in _SELECTION_DEPENDENT_STATE + eqt.SELECTION_STATE_KEYS:
+    for key in _SELECTION_DEPENDENT_STATE:
         st.session_state[key] = None
+    eqt.invalidate_market()
 
 
 def _selected_portfolios() -> tuple:
     """File names of the portfolios currently selected for analysis."""
-    return tuple(st.session_state.get("selected_portfolios") or ())
+    return tuple(st.session_state.get("eq_selected_portfolios") or ())
+
+
+def _portfolio_selection_changed():
+    selected = list(st.session_state.get("selected_portfolios") or ())
+    if selected != st.session_state.get("eq_selected_portfolios"):
+        st.session_state.eq_selected_portfolios = selected
+        _clear_selection_dependent_results()
 
 
 def render_portfolio_selector(allow_empty: bool = False) -> bool:
     """Select one or several uploaded portfolios; returns False when none is selected."""
     available = ph.list_portfolio_files()
+    previous = st.session_state.get("eq_selected_portfolios")
+    if previous is None:
+        previous = list(st.session_state.get("selected_portfolios", available))
+    current = [p for p in previous if p in available]
+    if current != previous:
+        _clear_selection_dependent_results()
+    st.session_state.eq_selected_portfolios = current
+    st.session_state.selected_portfolios = current
     if not available:
         if not allow_empty:
             st.error("No portfolio files (.xlsx/.csv) found. Add one on the **Data & workspace** page"
                      + ("." if runtime.is_stored() else " or copy it to uploads/portfolios."))
         return False
 
-    current = [p for p in st.session_state.get("selected_portfolios", available) if p in available]
-    st.session_state.selected_portfolios = current
-
     selected = st.multiselect(
         "Portfolios",
         options=available,
         format_func=ph.portfolio_label,
         key="selected_portfolios",
-        on_change=_clear_selection_dependent_results,
+        on_change=_portfolio_selection_changed,
         placeholder="Select portfolios",
         label_visibility="collapsed",
         help=(
@@ -124,8 +137,20 @@ def render_header(allow_empty: bool = False):
 
 
 def render_status(slot):
+    loaded_at = None
+    if st.session_state.get("eq_md") is not None:
+        try:
+            portfolios = _selected_portfolios()
+            positions = eqt._positions(portfolios) if portfolios else pd.DataFrame()
+            if eqt.market_compatible(positions, portfolios):
+                loaded_at = st.session_state.eq_md_loaded_at
+            else:
+                eqt.invalidate_market()
+        except Exception as exc:  # noqa: BLE001 - surfaced to the user
+            eqt.invalidate_market()
+            st.warning(f"Market data status unavailable: {exc}")
     slot.markdown(
-        ui.status_badges(st.session_state.get("eq_md_loaded_at"), ui.bloomberg_reachable()),
+        ui.status_badges(loaded_at, ui.bloomberg_reachable()),
         text_alignment="right",
     )
 
