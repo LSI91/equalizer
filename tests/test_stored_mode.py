@@ -20,14 +20,21 @@ from helpers import market_data as md_mod
 from helpers import overlays as ov
 from helpers import params as P
 
-AS_OF = "2025-06-30"
+from tests.stored_fixtures import AS_OF
+
+pytest_plugins = ("tests.stored_fixtures",)
 
 
-@pytest.fixture(scope="session")
-def demo_root(tmp_path_factory):
-    root = tmp_path_factory.mktemp("datasets") / "demo"
-    demo_dataset.build(str(root), AS_OF)
-    return str(root)
+@pytest.fixture
+def cleanup_large_datasets(tmp_path):
+    yield
+    for name in ("datasets", "configured", "legacy"):
+        path = tmp_path / name
+        if path.exists():
+            shutil.rmtree(path)
+    live_db = tmp_path / "live.db"
+    if live_db.exists():
+        live_db.unlink()
 
 
 @pytest.fixture
@@ -117,7 +124,7 @@ def test_manifest_records_coverage_and_validates(tmp_path, demo_root):
     assert m["coverage"]["identifier_map"] > 0 and m["coverage"]["overlay"]["series"] > 100
 
 
-def test_first_cloud_boot_auto_builds_the_demo_without_deadlocking(tmp_path, monkeypatch):
+def test_first_cloud_boot_auto_builds_the_demo_without_deadlocking(tmp_path, monkeypatch, cleanup_large_datasets):
     # Community Cloud first start: stored mode, no dataset configured or present yet.
     monkeypatch.setenv("EQUALIZER_DATA_MODE", "stored")
     monkeypatch.delenv("EQUALIZER_DATASET_DIR", raising=False)
@@ -155,7 +162,8 @@ def _set_manifest(root, **changes):
         json.dump(manifest, fh)
 
 
-def test_outdated_synthetic_demo_is_rebuilt_but_other_datasets_are_never_touched(tmp_path, monkeypatch, demo_root):
+def test_outdated_synthetic_demo_is_rebuilt_but_other_datasets_are_never_touched(
+        tmp_path, monkeypatch, demo_root, cleanup_large_datasets):
     monkeypatch.setenv("EQUALIZER_DATA_MODE", "stored")
     monkeypatch.delenv("EQUALIZER_DATASET_DIR", raising=False)
     monkeypatch.delenv("EQUALIZER_DATASET_URL", raising=False)
@@ -185,6 +193,7 @@ def test_outdated_synthetic_demo_is_rebuilt_but_other_datasets_are_never_touched
         _set_manifest(default, version="1+20250630", **changes)
         assert not demo_dataset.is_outdated(default)
         assert runtime.dataset_dir() == default
+    shutil.rmtree(default)
     # A configured dataset directory is never rebuilt, even when it is an outdated demo.
     configured = str(tmp_path / "configured")
     shutil.copytree(demo_root, configured)
@@ -194,7 +203,8 @@ def test_outdated_synthetic_demo_is_rebuilt_but_other_datasets_are_never_touched
     assert json.load(open(os.path.join(configured, ds.MANIFEST), encoding="utf-8"))["version"] == "1+20250630"
 
 
-def test_previously_deployed_dataset_without_analyst_data_still_rates_stocks(tmp_path, monkeypatch, demo_root):
+def test_previously_deployed_dataset_without_analyst_data_still_rates_stocks(
+        tmp_path, monkeypatch, demo_root, cleanup_large_datasets):
     legacy = str(tmp_path / "legacy")
     shutil.copytree(demo_root, legacy)
     with closing(sqlite3.connect(os.path.join(legacy, "market.db"))) as conn, conn:
@@ -379,7 +389,7 @@ def test_data_mode_resolution(monkeypatch):
 # Live / stored parity
 # ---------------------------------------------------------------------------
 
-def test_live_and_stored_modes_produce_identical_analytics(demo_root, tmp_path, monkeypatch):
+def test_live_and_stored_modes_produce_identical_analytics(demo_root, tmp_path, monkeypatch, cleanup_large_datasets):
     """Live mode over a store holding the dataset's data must match stored mode exactly."""
     portfolios = _seed_portfolios(demo_root)
     values = P.defaults()
@@ -555,11 +565,23 @@ def test_every_page_renders_in_stored_mode(stored, monkeypatch):
     assert any("Stored data as of" in str(m.value) for m in app.markdown)
     app.button(key="daily_refresh").click().run()
     assert not app.exception
-    for path in ("recommendations", "risk", "vol", "overlays", "decisions", "parameters", "data", "trade-entry",
+    ticker = app.selectbox(key="daily_focus").value
+    app.button(key="daily_open_rec").click().run()
+    assert not app.exception
+    assert any(f"Focused review · {ticker}" in h.value for h in app.subheader)
+    assert not any(b.label == "Refresh peer lists" for b in app.button)
+    app.toggle(key="daily_full_package").set_value(True).run()
+    assert not app.exception
+    assert any(h.value == "Full recommendation package" for h in app.header)
+    assert any(h.value == "Trade sheet (shares)" for h in app.subheader)
+    assert not any(b.label == "Refresh peer lists" for b in app.button)
+    for path in ("risk", "vol", "overlays", "decisions", "parameters", "data", "trade-entry",
                  "pre-trade", "portfolio-analysis", "attribution", "scenario", "put-spread-overlay"):
         app._page_hash = calc_hash(path)
         app.run()
         assert not app.exception, (path, app.exception)
+        if path == "risk":
+            assert app.button(key="eq_peers_risk").disabled
         load = [b for b in app.button if str(b.key).startswith("eq_load_")]
         if load and not load[0].disabled:
             load[0].click().run()

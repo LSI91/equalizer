@@ -2342,14 +2342,13 @@ def _page(func, title: str, url_path: str, default: bool = False, needs_portfoli
 
 
 dashboard_destinations = {
-    "rec": _page(eqt.tab_recommendations, "Recommendations", "recommendations"),
     "risk": _page(eqt.tab_risk, "Risk & signals", "risk"),
     "vol": _page(eqt.tab_vol_dashboard, "Vol dashboard", "vol"),
 }
 pages = {
     "": [
         _page(lambda p: eqt.tab_daily_dashboard(p, dashboard_destinations),
-              "Daily Dashboard", "daily-dashboard", default=True),
+              "Opportunities", "opportunities", default=True),
         *dashboard_destinations.values(),
         _page(eqt.tab_overlays, "Overlay book", "overlays"),
         _page(eqt.tab_decision_log, "Decision log", "decisions", needs_portfolios=False),
