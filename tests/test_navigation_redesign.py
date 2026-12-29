@@ -1,7 +1,10 @@
+from datetime import timedelta
+from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pandas as pd
 import pytest
+import streamlit as st
 from streamlit.testing.v1 import AppTest
 from streamlit.util import calc_hash
 
@@ -42,6 +45,39 @@ def app_env(monkeypatch, tmp_path):
     view.cached_pulse.clear()
     yield day, files, load, analyse, recommend
     view.cached_pulse.clear()
+
+
+@pytest.fixture
+def trading_editor_spy(monkeypatch):
+    original_data_editor = st.data_editor
+
+    class EditorSpy:
+        def __init__(self):
+            self.edited_rows = None
+            self.calls = []
+            self.runs = []
+
+        def data_editor(self, *args, **kwargs):
+            key = kwargs.get("key")
+            self.calls.append(key)
+            rendered = original_data_editor(*args, **kwargs)
+            if key == "trade_entry_editor" and self.edited_rows is not None:
+                return self.edited_rows.copy()
+            return rendered
+
+        def run(self, app):
+            self.calls = []
+            app.run()
+            self.runs.append(tuple(self.calls))
+            return app
+
+        def assert_single_trading_editor(self):
+            assert len(self.calls) == 1
+            assert self.calls.count("trade_entry_editor") == 1
+
+    spy = EditorSpy()
+    monkeypatch.setattr(st, "data_editor", spy.data_editor)
+    return spy
 
 
 def start():
@@ -500,7 +536,7 @@ def test_opportunities_embeds_focused_and_full_package_review_without_extra_load
     assert len(stress_tables) == 3
     assert all(table.apply(pd.to_numeric, errors="coerce").notna().any().any() for table in stress_tables)
     assert any("Change vs current" in tab.label for tab in app.tabs)
-    assert any(button.label == "Send share trades to Trade entry" for button in app.button)
+    assert any(button.label == "Send share trades to Trading" for button in app.button)
     assert any(button.label == "Log decisions" for button in app.button)
     assert any(button.label == "Download Excel" for button in app.get("download_button"))
     assert (load.call_count, analyse.call_count, recommend.call_count) == (1, 1, 1)
@@ -555,3 +591,176 @@ def test_sector_filters_reconcile_with_changing_live_and_saved_captures(app_env,
     assert app.multiselect(key="daily_sectors").options == ["Research", "Tech"]
     assert app.multiselect(key="daily_sectors").value == ["Tech"]
     assert app.session_state["eq_dashboard_widgets"]["daily_sectors"] == ["Tech"]
+
+
+def test_trading_applies_authoritative_rows_and_preserves_them_across_navigation(
+    app_env, trading_editor_spy
+):
+    _, _, _, _, _ = app_env
+    editor_spy = trading_editor_spy
+    app = start()
+    app._page_hash = calc_hash("trading")
+    editor_spy.run(app)
+    assert not app.exception
+    assert any(header.value == "Trading" for header in app.header)
+    editor_spy.assert_single_trading_editor()
+    assert len([button for button in app.button if button.key == "trade_entry_apply"]) == 1
+    assert len([button for button in app.button if button.key == "trade_entry_clear"]) == 1
+    assert len([button for button in app.button if button.key == "pre_trade_retrieve_button"]) == 1
+
+    trades = pd.DataFrame([
+        {"Action": "BUY", "Ticker": "", "Custom ticker": "NEW1 US Equity",
+         "Quantity": 12.5, "Position currency": "USD"},
+        {"Action": "SELL", "Ticker": "", "Custom ticker": "NEW2 SW Equity",
+         "Quantity": 4.25, "Position currency": "CHF"},
+    ])
+    editor_spy.edited_rows = trades
+    editor_spy.run(app)
+    assert not app.exception
+    editor_spy.assert_single_trading_editor()
+    assert any("unapplied edits" in message.value.lower() for message in app.info)
+    assert app.session_state["pre_trade_portfolio_data"] is None
+    app.session_state["pre_trade_portfolio_data"] = {"stale": True}
+    app.session_state["pre_trade_last_status"] = "success"
+    app.session_state["pre_trade_input_signature"] = (
+        tuple(app.session_state["eq_selected_portfolios"]),
+        str(app.date_input(key="pre_trade_start_date").value),
+        str(app.date_input(key="pre_trade_end_date").value),
+    )
+
+    editor_spy.run(app.button(key="trade_entry_apply").click())
+    assert not app.exception
+    editor_spy.assert_single_trading_editor()
+    applied = app.session_state["trade_entries"]
+    assert len(applied) == 2
+    assert applied[["Action", "Custom ticker", "Quantity", "Position currency"]].to_dict("records") == [
+        {"Action": "BUY", "Custom ticker": "NEW1 US Equity", "Quantity": 12.5, "Position currency": "USD"},
+        {"Action": "SELL", "Custom ticker": "NEW2 SW Equity", "Quantity": 4.25, "Position currency": "CHF"},
+    ]
+    assert app.session_state["pre_trade_portfolio_data"] is None
+    assert app.session_state["pre_trade_last_status"] is None
+    assert not any("unapplied edits" in message.value.lower() for message in app.info)
+
+    app._page_hash = calc_hash("analytics")
+    editor_spy.run(app)
+    assert not app.exception
+    app._page_hash = calc_hash("trading")
+    editor_spy.run(app)
+    assert not app.exception
+    editor_spy.assert_single_trading_editor()
+    assert len(app.session_state["trade_entries"]) == 2
+    assert app.session_state["trade_entries"]["Quantity"].tolist() == [12.5, 4.25]
+
+
+def test_trading_invalid_rows_and_clear_invalidate_results(app_env, trading_editor_spy):
+    _, _, _, _, _ = app_env
+    editor_spy = trading_editor_spy
+    app = start()
+    app._page_hash = calc_hash("trading")
+    editor_spy.run(app)
+    invalid = pd.DataFrame([
+        {"Action": "HOLD", "Ticker": "", "Custom ticker": "", "Quantity": 0,
+         "Position currency": "USD"},
+    ])
+    editor_spy.edited_rows = invalid
+    editor_spy.run(app)
+    editor_spy.assert_single_trading_editor()
+    editor_spy.run(app.button(key="trade_entry_apply").click())
+    assert not app.exception
+    editor_spy.assert_single_trading_editor()
+    assert len(app.session_state["trade_entries"]) == 1
+    assert app.session_state["pre_trade_portfolio_data"] is None
+    assert any("No valid trades applied" in warning.value for warning in app.warning)
+
+    app.session_state["pre_trade_portfolio_data"] = {"stale": True}
+    app.session_state["pre_trade_last_status"] = "success"
+    editor_spy.edited_rows = None
+    editor_spy.run(app.button(key="trade_entry_clear").click())
+    assert not app.exception
+    editor_spy.assert_single_trading_editor()
+    assert app.session_state["trade_entries"].empty
+    assert app.session_state["pre_trade_portfolio_data"] is None
+    assert app.session_state["pre_trade_last_status"] is None
+
+
+def test_trading_date_changes_discard_stale_evaluation(app_env):
+    _, _, _, _, _ = app_env
+    app = start()
+    app._page_hash = calc_hash("trading")
+    app.run()
+    start_date = app.date_input(key="pre_trade_start_date").value
+    end_date = app.date_input(key="pre_trade_end_date").value
+    app.session_state["pre_trade_portfolio_data"] = {"synthetic": True}
+    app.session_state["pre_trade_last_status"] = "success"
+    app.session_state["pre_trade_input_signature"] = (
+        tuple(app.session_state["eq_selected_portfolios"]), str(start_date), str(end_date)
+    )
+
+    app.date_input(key="pre_trade_start_date").set_value(start_date - timedelta(days=1)).run()
+    assert not app.exception
+    assert app.session_state["pre_trade_portfolio_data"] is None
+    assert app.session_state["pre_trade_last_status"] is None
+
+
+def test_recommendation_trades_append_and_request_a_single_trading_handoff(monkeypatch):
+    class SessionState(dict):
+        __getattr__ = dict.__getitem__
+        __setattr__ = dict.__setitem__
+
+    state = SessionState(
+        trade_entries=pd.DataFrame(columns=["Action", "Ticker", "Custom ticker", "Quantity", "Position currency"]),
+        trade_entry_editor=pd.DataFrame([{"old": True}]),
+        pre_trade_portfolio_data={"stale": True},
+        pre_trade_last_status="success",
+        pre_trade_input_signature=("old",),
+    )
+    monkeypatch.setattr(eqt, "st", SimpleNamespace(session_state=state))
+    share_trades = pd.DataFrame([
+        {"Ticker": "BUY US Equity", "QtyDelta": 8.5},
+        {"Ticker": "SELL SW Equity", "QtyDelta": -3.25},
+    ])
+    holdings = pd.DataFrame(
+        {"Position currency": ["USD", "CHF"]},
+        index=["BUY US Equity", "SELL SW Equity"],
+    )
+    assert eqt.push_to_trade_entry(share_trades, holdings) == 2
+    assert state["trade_entries"].to_dict("records") == [
+        {"Action": "BUY", "Ticker": "BUY US Equity", "Custom ticker": "", "Quantity": 8.5,
+         "Position currency": "USD"},
+        {"Action": "SELL", "Ticker": "SELL SW Equity", "Custom ticker": "", "Quantity": 3.25,
+         "Position currency": "CHF"},
+    ]
+    assert "trade_entry_editor" not in state
+    assert state["pre_trade_portfolio_data"] is None
+    assert state["pre_trade_last_status"] is None
+    assert state["pre_trade_input_signature"] is None
+    assert state["eq_trading_handoff_requested"] is True
+
+    assert eqt.push_to_trade_entry(share_trades, holdings) == 0
+    assert len(state["trade_entries"]) == 2
+
+
+def test_trading_handoff_is_consumed_once_and_survives_return_navigation(app_env):
+    _, _, _, _, _ = app_env
+    app = start()
+    app.session_state["trade_entries"] = pd.DataFrame([
+        {"Action": "BUY", "Ticker": "HANDOFF US Equity", "Custom ticker": "",
+         "Quantity": 6.0, "Position currency": "USD"},
+        {"Action": "SELL", "Ticker": "RETURN SW Equity", "Custom ticker": "",
+         "Quantity": 2.0, "Position currency": "CHF"},
+    ])
+    app.session_state["eq_trading_handoff_requested"] = True
+    app.run()
+    assert not app.exception
+    assert any(header.value == "Trading" for header in app.header)
+    assert "eq_trading_handoff_requested" not in app.session_state
+    app.run()
+    assert not app.exception
+    assert len(app.session_state["trade_entries"]) == 2
+    app._page_hash = calc_hash("opportunities")
+    app.run()
+    app._page_hash = calc_hash("trading")
+    app.run()
+    assert not app.exception
+    assert len(app.session_state["trade_entries"]) == 2
+    assert app.session_state["trade_entries"]["Quantity"].tolist() == [6.0, 2.0]

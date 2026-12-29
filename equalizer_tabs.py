@@ -445,7 +445,7 @@ def params_frame(values: dict) -> pd.DataFrame:
 # ---------------------------------------------------------------------------
 
 def push_to_trade_entry(share_trades: pd.DataFrame, h: pd.DataFrame) -> int:
-    """Append package share trades to the Trade Entry rows used by the other tabs."""
+    """Append package share trades to the Trading workflow."""
     rows = []
     for _, r in share_trades.iterrows():
         q = float(r["QtyDelta"])
@@ -460,10 +460,32 @@ def push_to_trade_entry(share_trades: pd.DataFrame, h: pd.DataFrame) -> int:
     if not rows:
         return 0
     existing = st.session_state.get("trade_entries")
-    new = pd.DataFrame(rows)
-    st.session_state.trade_entries = new if existing is None or existing.empty else pd.concat(
-        [existing, new], ignore_index=True)
+    incoming = pd.DataFrame(rows)
+    columns = ["Action", "Ticker", "Custom ticker", "Quantity", "Position currency"]
+    for column in columns:
+        if column not in incoming.columns:
+            incoming[column] = ""
+    incoming = incoming[columns]
+    if existing is None or existing.empty:
+        combined = incoming.copy()
+        added = len(combined)
+    else:
+        current = existing.copy()
+        for column in columns:
+            if column not in current.columns:
+                current[column] = ""
+        current = current[columns]
+        combined = pd.concat([current, incoming], ignore_index=True)
+        combined = combined.drop_duplicates(subset=columns, keep="first")
+        added = len(combined) - len(current)
+    if added <= 0:
+        return 0
+    st.session_state.trade_entries = combined
     st.session_state.pop("trade_entry_editor", None)
+    st.session_state["pre_trade_portfolio_data"] = None
+    st.session_state["pre_trade_last_status"] = None
+    st.session_state["pre_trade_input_signature"] = None
+    st.session_state.eq_trading_handoff_requested = True
     return len(rows)
 
 
@@ -709,11 +731,11 @@ def render_recommendations(ctx: dict, res: dict, *, focus: str | None = None, fu
     st.subheader("Actions")
     a1, a2, a3 = st.columns(3)
     with a1:
-        if st.button("Send share trades to Trade entry", width="stretch", disabled=pkg["share_trades"].empty,
-                     help="Appends the package's share trades (alternatives excluded) to Trade entry, so Pre-trade "
-                          "check and Scenario analysis use them."):
+        if st.button("Send share trades to Trading", width="stretch", disabled=pkg["share_trades"].empty,
+                     help="Appends the package's share trades (alternatives excluded) and opens Trading to review "
+                          "and evaluate them."):
             n = push_to_trade_entry(pkg["share_trades"], h)
-            st.success(f"{n} trade(s) added to Trade entry.")
+            st.success(f"{n} trade(s) added to Trading.")
     with a2:
         status = st.selectbox("Log selected trades as", dlog.STATUSES, key="eq_log_status")
         if st.button("Log decisions", width="stretch", disabled=not selected_ranks):
