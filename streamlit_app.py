@@ -2417,6 +2417,12 @@ def tab_analytics():
         eqt.tab_overlays(portfolios)
 
 
+def tab_report(portfolios):
+    from helpers.reporting.view import render_report
+
+    render_report(portfolios)
+
+
 analytics_page = _page(tab_analytics, "Analytics", "analytics", needs_portfolios=False)
 trading_page = _page(tab_trading_workflow, "Trading", "trading", needs_portfolios=False)
 pages = {
@@ -2425,6 +2431,7 @@ pages = {
               "Opportunities", "opportunities", default=True),
         trading_page,
         analytics_page,
+        *([_page(tab_report, "Report", "report")] if ph.list_portfolio_files() else []),
         _page(eqt.tab_decision_log, "Decision log", "decisions", needs_portfolios=False),
         _page(workspace_ui.render, "Data", "data", needs_portfolios=False),
         _page(eqt.tab_parameters, "Parameters", "parameters", needs_portfolios=False),
@@ -2433,7 +2440,7 @@ pages = {
 page = st.navigation(pages, position="top")
 
 allow_empty = page.url_path in (
-    "", "opportunities", "trading", "analytics", "decisions", "data", "parameters",
+    "", "opportunities", "trading", "analytics", "report", "decisions", "data", "parameters",
 )
 has_selection, status_slot = render_header(allow_empty)
 if not has_selection and not allow_empty:
