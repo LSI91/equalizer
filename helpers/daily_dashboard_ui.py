@@ -119,7 +119,7 @@ def _discovery_filters(frame):
     return visible, earnings_days
 
 
-def _drilldown(frame, universe, destinations, can_recommend):
+def _drilldown(frame, universe, analytics_page, can_recommend):
     options = sorted(frame.index)
     focus = st.session_state.get("eq_daily_focus")
     if not options:
@@ -137,15 +137,16 @@ def _drilldown(frame, universe, destinations, can_recommend):
                     st.session_state.pop(key, None)
             st.session_state.eq_daily_focus = ticker
         for code, label in (("risk", "Open Risk & signals"), ("vol", "Open Vol dashboard")):
-            if code in destinations and st.button(label, key=f"daily_open_{code}"):
+            if st.button(label, key=f"daily_open_{code}"):
                 st.session_state[f"daily_focus_{code}"] = ticker
-                st.switch_page(destinations[code])
+                st.session_state.analytics_section_request = "Risk & signals" if code == "risk" else "Vol dashboard"
+                st.switch_page(analytics_page)
         if st.button("Review focused idea", key="daily_open_rec", disabled=not can_recommend):
             st.session_state.daily_full_package = False
             st.session_state.daily_review_focus = ticker
 
 
-def render(history, frame, capture_time, dates, ctx, result, values, destinations, *,
+def render(history, frame, capture_time, dates, ctx, result, values, analytics_page, *,
            recommendation_renderer, can_recommend, watchlist_only):
     with st.container(horizontal=True):
         horizon = st.segmented_control("Highlight changes over", ["1D", "1W"], default="1D", required=True,
@@ -168,7 +169,7 @@ def render(history, frame, capture_time, dates, ctx, result, values, destination
         visible, earnings_days = _discovery_filters(frame)
         shown = daily.attach_implementations(
             daily.screen(visible, horizon, runtime.today(normalize=False), values), result)
-        _drilldown(shown, frame, destinations, can_recommend)
+        _drilldown(shown, frame, analytics_page, can_recommend)
 
         top, pulse, radar, volatility, catalysts = st.tabs(
             ["Top ideas", "Market pulse", "Opportunity radar", "Volatility opportunities", "Catalysts"])
