@@ -28,6 +28,10 @@ class ReportSnapshot:
     analysis: pd.DataFrame = field(default_factory=pd.DataFrame)
     horizon: str = "1D"
     opportunity_notice: str = ""
+    overlays: pd.DataFrame = field(default_factory=pd.DataFrame)
+    betas: pd.Series = field(default_factory=lambda: pd.Series(dtype=float))
+    market: object = None
+    comparison_day: object = None
 
 
 def capture(portfolios, positions, values, overlays, md=None, generation=None, captured_at=None,
@@ -72,4 +76,5 @@ def capture(portfolios, positions, values, overlays, md=None, generation=None, c
     return ReportSnapshot(tuple(portfolios), captured_at, str(md.as_of), generation, values,
                           positions, holdings, sleeve, deepcopy(summary),
                           "Market valuation uses existing holdings; bank values may be retained when quotes are missing or inconsistent.",
-                          screen, ideas, result, analysis, horizon, notice)
+                          screen, ideas, result, analysis, horizon, notice,
+                          overlays, ctx["betas"].copy(deep=True), md, day or captured_at.date())

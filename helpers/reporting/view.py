@@ -11,21 +11,22 @@ import streamlit as st
 import equalizer_tabs as eqt
 from helpers import runtime
 
-from . import ideas, pdf, snapshot
+from . import comparison, ideas, pdf, snapshot
 
 
-def _source_key(portfolios, positions, values, overlays, md):
+def _source_key(portfolios, positions, values, overlays, md, signature=None):
     state = st.session_state
     parts = (portfolios, positions.to_json(date_format="iso"), values, overlays.to_json(date_format="iso"),
              state.get("eq_md_generation"), state.get("eq_md_sig"), state.get("eq_md_loaded_at"),
              str(getattr(md, "as_of", None)), str(runtime.today()))
     extra = (state.get("eq_res_key"), state.get("eq_res"), state.get("daily_horizon"),
              state.get("daily_earnings"), state.get("eq_dashboard_widgets"),
-             state.get("portfolio_analysis_data"))
+             state.get("portfolio_analysis_data"), signature, state.get("pre_trade_input_signature"),
+             state.get("pre_trade_last_status"), state.get("pre_trade_portfolio_data"), md)
     return hashlib.sha256(json.dumps(parts, sort_keys=True, default=str).encode() + pickle.dumps(extra)).hexdigest()
 
 
-def render_report(portfolios):
+def render_report(portfolios, pre_trade_signature=None, build_proposed_positions=None):
     st.header("Portfolio report")
     st.caption("Create a compact review from the selected portfolios and the current compatible market capture.")
     positions = eqt._positions(portfolios) if portfolios else pd.DataFrame()
@@ -49,7 +50,8 @@ def render_report(portfolios):
     widgets = state.get("eq_dashboard_widgets") or {}
     horizon = state.get("daily_horizon") or widgets.get("daily_horizon") or "1D"
     earnings_days = state.get("daily_earnings") or widgets.get("daily_earnings") or 14
-    key = _source_key(portfolios, positions, values, overlays, md)
+    signature = pre_trade_signature() if pre_trade_signature is not None else None
+    key = _source_key(portfolios, positions, values, overlays, md, signature)
     if st.session_state.get("report_source") != key:
         st.session_state.report_source = key
         st.session_state.report_pdf = None
@@ -85,7 +87,13 @@ def render_report(portfolios):
     if state.get("report_selection") != selection:
         state.report_selection = selection
         state.report_pdf = None
-    core_pages = 3 if not frozen.discovery.empty or shares else 2
+    package = None
+    if selected:
+        try:
+            package = comparison.package(frozen, ranks, alt_ids)
+        except Exception as exc:  # noqa: BLE001 - package errors are visible and never presented as results
+            st.warning(f"Package comparison unavailable: {exc}")
+    core_pages = (3 if not frozen.discovery.empty or shares else 2) + int(package is not None)
     st.caption(f"Selection preview: {len(selected)} idea page(s); {core_pages + len(selected)} total pages.")
     st.caption("A linked alternative replaces matching selected shares; hold implementations remain independent.")
     if ignored:
@@ -99,7 +107,11 @@ def render_report(portfolios):
     if st.button("Generate report", key="report_generate", type="primary"):
         state.report_pdf = None
         try:
-            state.report_pdf = pdf.render(frozen, ranks, alt_ids)
+            trading = comparison.trading(frozen, selected, state.get("pre_trade_portfolio_data"),
+                                         state.get("pre_trade_last_status"),
+                                         state.get("pre_trade_input_signature"), signature,
+                                         build_proposed_positions)
+            state.report_pdf = pdf.render(frozen, ranks, alt_ids, package, trading)
         except Exception as exc:  # noqa: BLE001 - generation errors must not leave an old download
             st.error(f"Report generation failed: {exc}")
 

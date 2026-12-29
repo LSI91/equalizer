@@ -37,12 +37,12 @@ def allocations(snapshot):
         ascending=False) / snapshot.sleeve
 
 
-def render(snapshot, selected_ranks=(), selected_alt_ids=()):
+def render(snapshot, selected_ranks=(), selected_alt_ids=(), comparison=None, trading=None):
     out = BytesIO()
     trades = snapshot.recommendation.get("trades", pd.DataFrame()) if snapshot.recommendation else pd.DataFrame()
     has_opportunities = not snapshot.discovery.empty or not trades.empty
     selected, _ = ideas.resolve(snapshot, selected_ranks, selected_alt_ids)
-    core_pages = 3 if has_opportunities else 2
+    core_pages = (3 if has_opportunities else 2) + int(comparison is not None)
     total = core_pages + len(selected)
     with PdfPages(out) as pdf:
         fig = layout.page("Current portfolio", snapshot, 1, total)
@@ -70,7 +70,7 @@ def render(snapshot, selected_ranks=(), selected_alt_ids=()):
             fig.text(.055, .135, "Values above are position-file values, not current market valuations.",
                      fontsize=9, color=layout.GREY)
         fig.text(.055, .105, layout.short(snapshot.notice, 140), fontsize=8.5, color=layout.GREY)
-        if core_pages == 2 and snapshot.opportunity_notice:
+        if not has_opportunities and snapshot.opportunity_notice:
             fig.text(.055, .077, layout.short(snapshot.opportunity_notice, 140), fontsize=8, color=layout.GREY)
         pdf.savefig(fig)
         plt.close(fig)
@@ -174,6 +174,79 @@ def render(snapshot, selected_ranks=(), selected_alt_ids=()):
                          fontsize=8, color=layout.GREY)
             pdf.savefig(fig)
             plt.close(fig)
+        if comparison is not None:
+            fig = layout.page("Proposal comparison", snapshot, core_pages, total)
+            pkg = comparison["package"]
+            fig.text(.055, .812, "PACKAGE  /  HYPOTHETICAL", fontsize=9, color=layout.TEAL, weight="bold")
+            fig.text(.055, .78, "Share quantities: current -> after", fontsize=10, color=layout.NAVY, weight="bold")
+            changes = pkg["share_trades"].groupby("Ticker", sort=False)["QtyDelta"].sum()
+            for i, (ticker, delta) in enumerate(changes.head(5).items()):
+                current = snapshot.holdings["Qty"].get(ticker, 0)
+                fig.text(.055, .744 - i * .039, layout.short(
+                    f"{ticker}: {number(current, ',.2f')} -> {number(pkg['qty_after'].get(ticker), ',.2f')}"
+                    f" ({number(delta, '+,.2f')})", 60), fontsize=8, color=layout.NAVY)
+            if changes.empty:
+                fig.text(.055, .744, "No selected share quantity changes.", fontsize=8, color=layout.GREY)
+            if len(changes) > 5:
+                fig.text(.055, .54, f"{len(changes) - 5} additional share changes omitted.", fontsize=8, color=layout.GREY)
+            fig.text(.055, .505, "Selected implementations  /  engine exposures", fontsize=10,
+                     color=layout.NAVY, weight="bold")
+            for i, item in enumerate(pkg["chosen"][:3]):
+                fig.text(.055, .47 - i * .045, layout.short(
+                    f"{item.get('Ticker', '')} {item.get('Structure', '')}: "
+                    f"delta CHF {number(item.get('Delta-eq CHF'))}, "
+                    f"vega CHF/pt {number(item.get('Vega CHF/pt'))}", 72),
+                    fontsize=8, color=layout.NAVY)
+            if not pkg["chosen"]:
+                fig.text(.055, .47, "No selected alternative implementations.", fontsize=8, color=layout.GREY)
+            if len(pkg["chosen"]) > 3:
+                fig.text(.055, .32, f"{len(pkg['chosen']) - 3} further implementations on idea pages.",
+                         fontsize=8, color=layout.GREY)
+            guard = comparison["guardrails"]
+            issues = guard[guard["Status"] != "OK"]
+            fig.text(.53, .812, f"GUARDRAILS  /  {len(issues)} FINDING(S)", fontsize=9,
+                     color=layout.TEAL, weight="bold")
+            if issues.empty:
+                fig.text(.53, .78, "All evaluated guardrails OK.", fontsize=8, color=layout.NAVY)
+            for i, (_, row) in enumerate(issues.head(4).iterrows()):
+                fig.text(.53, .78 - i * .037, layout.short(
+                    f"{row.get('Status')}: {row.get('Check')} | {row.get('Scope')} "
+                    f"| {number(row.get('Value'), ',.2f')} {row.get('Unit', '')} "
+                    f"(limit {row.get('Limit', '')})", 72), fontsize=8, color=layout.NAVY)
+            if len(issues) > 4:
+                fig.text(.53, .625, f"{len(issues) - 4} additional findings omitted.", fontsize=8, color=layout.GREY)
+            fig.text(.53, .585, "Stress P&L CHF  /  spot shock x vol shift", fontsize=10,
+                     color=layout.NAVY, weight="bold")
+            before, after = comparison["before"], comparison["after"]
+            vol = "+0 vol" if "+0 vol" in before.columns else before.columns[0]
+            indices = sorted({round(i * (len(before.index) - 1) / 3)
+                              for i in range(min(4, len(before.index)))})
+            scenarios = [(before.index[i], vol) for i in indices]
+            for i, (spot, vol) in enumerate(scenarios[:4]):
+                fig.text(.53, .55 - i * .037, layout.short(
+                    f"{spot} / {vol}: {number(before.loc[spot, vol])} -> "
+                    f"{number(after.loc[spot, vol])} CHF", 65), fontsize=8, color=layout.NAVY)
+            omitted = before.size - len(scenarios)
+            if omitted:
+                fig.text(.53, .397, f"{omitted} further scenarios omitted.", fontsize=8, color=layout.GREY)
+            if trading:
+                fig.text(.53, .355, "TRADING  /  MATCHED POSITIONS, EXCLUDES OPTIONS", fontsize=9,
+                         color=layout.TEAL, weight="bold")
+                fig.text(.53, .325, f"Period: {trading['period'][0]} to {trading['period'][1]}",
+                         fontsize=8, color=layout.GREY)
+                for i, (key, (before_value, after_value)) in enumerate(list(trading["metrics"].items())[:4]):
+                    fmt = ".2f" if key == "sharpe_ratio" else ".2%"
+                    fig.text(.53, .295 - i * .035,
+                             f"{key.replace('_', ' ').title()}: {number(before_value, fmt)} -> "
+                             f"{number(after_value, fmt)}", fontsize=8, color=layout.NAVY)
+            fig.text(.055, .16, layout.short(
+                f"Stress: shares and modelled options/notes; same captured book ({comparison['book_count']} "
+                "modelled items) in both cases; unmodelled book items excluded.", 145),
+                fontsize=8, color=layout.GREY)
+            fig.text(.055, .125, "Unmodelled structured holdings use delta-one stress. Package results are hypothetical.",
+                     fontsize=8, color=layout.GREY)
+            pdf.savefig(fig)
+            plt.close(fig)
         for index, (kind, item) in enumerate(selected, start=core_pages + 1):
             fig = layout.page("Trade idea", snapshot, index, total)
             fig.text(.055, .813, layout.short(ideas.label(kind, item), 72),
@@ -219,6 +292,8 @@ def render(snapshot, selected_ranks=(), selected_alt_ids=()):
             block("RISKS / WARNINGS", risks, .28, 3)
             fig.text(.055, .105, "Model output and hypothetical impact; not an executed trade.",
                      fontsize=8, color=layout.GREY)
+            if comparison is None:
+                fig.text(.055, .077, "Package comparison unavailable.", fontsize=8, color=layout.GREY)
             charts.draw(fig, kind, item)
             pdf.savefig(fig)
             plt.close(fig)

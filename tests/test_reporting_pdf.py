@@ -1,13 +1,17 @@
 import re
+import ast
+from copy import deepcopy
 from datetime import datetime
+from pathlib import Path
+import pickle
 from unittest.mock import patch
 
 import numpy as np
 import pandas as pd
 import pytest
 
-from helpers import alternatives, daily_dashboard as daily, equalizer_context, overlays, risk
-from helpers.reporting import charts, ideas, layout, opportunities, pdf, snapshot
+from helpers import alternatives, daily_dashboard as daily, equalizer_context, guardrails, overlays, risk, stress
+from helpers.reporting import charts, comparison, ideas, layout, opportunities, pdf, snapshot
 from tests.test_equalizer import engine_values, synthetic_market, synthetic_positions
 
 
@@ -92,6 +96,7 @@ def test_rendered_pdf_layout():
                   f"{heading}; {text.count_chars()} characters in bounds; {ink} non-white pixels; "
                   f"{chart_pixels} chart pixels")
     check_selected_layout(pdfium)
+    check_comparison_layout(pdfium)
 
 
 def test_discovery_and_recommendations_reconcile_with_upstream():
@@ -295,3 +300,159 @@ def check_selected_layout(pdfium):
         ink = (image < 240).any(axis=2).sum()
         assert ink > 2000
         print(f"selected page {i + 1}: {text.count_chars()} characters in bounds; {ink} ink pixels")
+
+
+def test_package_comparison_reconciles_with_upstream_and_freezes_inputs():
+    report, _, _ = trade_example()
+    report.overlays = overlays.from_records([{
+        "Underlying": "AAA UW Equity", "Instrument": "Call", "Side": "Short",
+        "Quantity": 10, "Strike": 110, "Expiry": "2025-12-31",
+    }])
+    original = deepcopy(report)
+    frozen_inputs = pickle.dumps((report.positions, report.holdings, report.parameters,
+                                  report.overlays, report.recommendation, report.betas))
+    for ranks, ids, chosen in (([1], [], []), ([1, 2], [10, 12, 11], [10, 11]),
+                               ([], [11], [11])):
+        actual = comparison.package(report, ranks, ids)
+        book = overlays.to_items(deepcopy(report.overlays), deepcopy(report.holdings),
+                                 deepcopy(report.market), deepcopy(report.parameters), today=report.comparison_day)
+        pkg = equalizer_context.build_package(deepcopy(report.holdings),
+                                               deepcopy(report.recommendation["trades"]), ranks,
+                                               deepcopy(report.recommendation["alternatives"]), chosen,
+                                               deepcopy(book))
+        guard = guardrails.evaluate(deepcopy(report.holdings), deepcopy(pkg["share_trades"]),
+                                    deepcopy(pkg["items"]), deepcopy(report.parameters),
+                                    deepcopy(pkg["intent_tickers"]))
+        before = stress.stress_grid(deepcopy(report.holdings), report.holdings["Qty"].astype(float),
+                                    deepcopy(book), deepcopy(report.betas), deepcopy(report.parameters))
+        after = stress.stress_grid(deepcopy(report.holdings), deepcopy(pkg["qty_after"]),
+                                   deepcopy(pkg["items"]), deepcopy(report.betas), deepcopy(report.parameters))
+        assert actual["book_count"] == len(book) == 1
+        assert [a["Id"] for a in actual["package"]["chosen"]] == chosen
+        pd.testing.assert_frame_equal(actual["package"]["share_trades"], pkg["share_trades"])
+        pd.testing.assert_series_equal(actual["package"]["qty_after"], pkg["qty_after"])
+        pd.testing.assert_frame_equal(actual["guardrails"], guard)
+        pd.testing.assert_frame_equal(actual["before"], before)
+        pd.testing.assert_frame_equal(actual["after"], after)
+        again = comparison.package(report, ranks, ids)
+        pd.testing.assert_frame_equal(actual["after"], again["after"])
+    pd.testing.assert_frame_equal(report.holdings, original.holdings)
+    pd.testing.assert_frame_equal(report.overlays, original.overlays)
+    pd.testing.assert_frame_equal(report.recommendation["trades"], original.recommendation["trades"])
+    assert all("Source" not in a for a in report.recommendation["alternatives"])
+    assert report.parameters == original.parameters
+    assert pickle.dumps((report.positions, report.holdings, report.parameters, report.overlays,
+                         report.recommendation, report.betas)) == frozen_inputs
+    assert comparison.package(report, [], []) is None
+
+
+def _trading_builder():
+    # Exercise the actual Trading position builder without importing the Streamlit app.
+    tree = ast.parse(Path("streamlit_app.py").read_text(encoding="utf-8"))
+    names = {"_normalize_trade_entries", "_build_proposed_positions"}
+    module = ast.Module(body=[node for node in tree.body if isinstance(node, ast.FunctionDef)
+                              and node.name in names], type_ignores=[])
+    namespace = {"pd": pd, "np": np}
+    exec(compile(module, "streamlit_app.py", "exec"), namespace)
+    return namespace["_build_proposed_positions"]
+
+
+def test_pre_trade_comparison_requires_exact_complete_share_positions():
+    report, _, _ = trade_example()
+    builder = _trading_builder()
+    selected, _ = ideas.resolve(report, [1], [])
+    entries = pd.DataFrame([{"Ticker": "AAA UW Equity", "Action": "SELL", "Quantity": 100,
+                             "Custom ticker": "", "Position currency": "USD"}])
+    proposed, _, _ = builder(report.positions.copy(), entries)
+    stored = {"current": {"positions": report.positions.copy(), "metrics": {"volatility": .2}},
+              "new": {"positions": proposed, "metrics": {"volatility": .15}, "status": "success"}}
+    signature = (("Synthetic portfolio",), "2024-01-01", "2025-01-01")
+    original = deepcopy(stored)
+    def check(data=stored, selection=selected, status="success", old=signature, now=signature):
+        return comparison.trading(report, selection, data, status, old, now, builder)
+    assert check()["metrics"]["volatility"] == (.2, .15)
+    assert check(status="error") is None
+    assert check(now=(signature[0], "2023-01-01", signature[2])) is None
+    assert check(old=(("Other",), *signature[1:]), now=(("Other",), *signature[1:])) is None
+    assert check(selection=ideas.resolve(report, [2], [])[0]) is None
+    assert check(selection=ideas.resolve(report, [1], [10])[0]) is None
+    for branch in ("current", "new"):
+        for modification in ("missing", "extra", "quantity", "currency", "duplicate"):
+            bad = deepcopy(stored)
+            frame = bad[branch]["positions"].copy()
+            if modification == "missing":
+                frame = frame.iloc[1:].copy()
+            elif modification == "extra":
+                extra = frame.iloc[[0]].copy()
+                extra["Ticker"] = "EXTRA"
+                frame = pd.concat([frame, extra], ignore_index=True)
+            elif modification == "duplicate":
+                frame = pd.concat([frame, frame.iloc[[0]]], ignore_index=True)
+            elif modification == "quantity":
+                frame.loc[frame.index[0], "Qty"] += 1
+            else:
+                frame.loc[frame.index[0], "Position currency"] = "EUR"
+            bad[branch]["positions"] = frame
+            assert check(data=bad) is None, (branch, modification)
+    bad = deepcopy(stored)
+    bad["new"]["status"] = "error"
+    assert check(data=bad) is None
+    pd.testing.assert_frame_equal(stored["current"]["positions"], original["current"]["positions"])
+    pd.testing.assert_frame_equal(stored["new"]["positions"], original["new"]["positions"])
+
+
+def test_pre_trade_comparison_accepts_matching_new_equity():
+    report, _, _ = trade_example()
+    report.holdings.loc["NEW US Equity"] = report.holdings.loc["AAA UW Equity"]
+    report.holdings.loc["NEW US Equity", "Qty"] = 0
+    builder = _trading_builder()
+    selected = [("share", {"Ticker": "NEW US Equity", "Action": "BUY", "Quantity": 10})]
+    entries = pd.DataFrame([{"Ticker": "NEW US Equity", "Action": "BUY", "Quantity": 10,
+                             "Custom ticker": "", "Position currency": "USD"}])
+    proposed, _, _ = builder(report.positions.copy(), entries)
+    stored = {"current": {"positions": report.positions.copy(), "metrics": {"volatility": .2}},
+              "new": {"positions": proposed, "metrics": {"volatility": .15}, "status": "success"}}
+    signature = (report.portfolios, "2024-01-01", "2025-01-01")
+    assert comparison.trading(report, selected, stored, "success", signature, signature, builder)
+
+
+def test_comparison_pdf_precedes_exactly_one_page_per_effective_selection():
+    report, _, _ = trade_example()
+    package = comparison.package(report, [1, 2], [10, 12, 11])
+    pages = []
+    original = layout.page
+    def record(*args):
+        fig = original(*args)
+        pages.append(fig)
+        return fig
+    with patch.object(layout, "page", record):
+        data = pdf.render(report, [1, 2], [10, 12, 11], package)
+    assert len(re.findall(rb"/Type\s*/Page\b", data)) == 7
+    texts = [" ".join(t.get_text() for t in fig.texts) for fig in pages]
+    assert "Proposal comparison" in texts[3]
+    assert "GUARDRAILS" in texts[3] and "Stress P&L" in texts[3]
+    assert all("Trade idea" in text for text in texts[4:])
+    assert all("GUARDRAILS" not in text and "Stress P&L" not in text for text in texts[4:])
+
+
+def check_comparison_layout(pdfium):
+    report, _, _ = trade_example()
+    package = comparison.package(report, [1, 2], [10, 11])
+    doc = pdfium.PdfDocument(pdf.render(report, [1, 2], [10, 11], package))
+    assert len(doc) == 7
+    for i, page in enumerate(doc):
+        text = page.get_textpage()
+        content = text.get_text_range()
+        if i == 3:
+            assert "Proposal comparison" in content and "GUARDRAILS" in content and "Stress P&L" in content
+        if i >= 4:
+            assert "Trade idea" in content and "GUARDRAILS" not in content
+        assert f"{i + 1} / 7" in content
+        for char in range(text.count_chars()):
+            left, bottom, right, top = text.get_charbox(char)
+            assert -1 <= left <= right <= page.get_width() + 1
+            assert -1 <= bottom <= top <= page.get_height() + 1
+        image = np.asarray(page.render(scale=1).to_pil().convert("RGB"))
+        ink = (image < 240).any(axis=2).sum()
+        assert ink > 2000
+        print(f"comparison page {i + 1}: {text.count_chars()} characters in bounds; {ink} ink pixels")
