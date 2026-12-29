@@ -103,7 +103,7 @@ def render_portfolio_selector(allow_empty: bool = False) -> bool:
     st.session_state.selected_portfolios = current
     if not available:
         if not allow_empty:
-            st.error("No portfolio files (.xlsx/.csv) found. Add one on the **Data & workspace** page"
+            st.error("No portfolio files (.xlsx/.csv) found. Add one on the **Data** page"
                      + ("." if runtime.is_stored() else " or copy it to uploads/portfolios."))
         return False
 
@@ -358,6 +358,8 @@ def _pre_trade_signature() -> tuple:
 def tab_trading_workflow():
     """Edit proposed trades, apply them, then explicitly evaluate the applied portfolio."""
     st.header("Trading")
+    if not _selected_portfolios():
+        st.info("Select a portfolio above to evaluate trades. You can prepare trade rows before selecting one.")
     signature = _pre_trade_signature()
     previous_signature = st.session_state.get("pre_trade_input_signature")
     if (previous_signature != signature
@@ -2368,18 +2370,18 @@ def tab_put_spread_overlay():
 
 
 # Main app layout
-def _page(func, title: str, url_path: str, default: bool = False, needs_portfolios: bool = True,
-          visibility: str = "visible"):
+def _page(func, title: str, url_path: str, default: bool = False, needs_portfolios: bool = True):
     def run():
         if needs_portfolios:
             func(_selected_portfolios())
         else:
             func()
     run.__name__ = f"page_{url_path.replace('-', '_')}"
-    return st.Page(run, title=title, url_path=url_path, default=default, visibility=visibility)
+    return st.Page(run, title=title, url_path=url_path, default=default)
 
 
 def tab_analytics():
+    st.caption("Choose the evidence to investigate; market data is loaded only on request.")
     sections = (
         "Risk & signals", "Vol dashboard", "Portfolio analysis", "Attribution",
         "Scenario analysis", "Put spread overlay", "Overlay book",
@@ -2424,17 +2426,14 @@ pages = {
         trading_page,
         analytics_page,
         _page(eqt.tab_decision_log, "Decision log", "decisions", needs_portfolios=False),
-        # Keep old bookmarks and stored-mode traversal routed to the unified workflow, not separate tabs.
-        _page(tab_trading_workflow, "Trading", "trade-entry", needs_portfolios=False, visibility="hidden"),
-        _page(tab_trading_workflow, "Trading", "pre-trade", needs_portfolios=False, visibility="hidden"),
-        _page(workspace_ui.render, "Data & workspace", "data", needs_portfolios=False),
+        _page(workspace_ui.render, "Data", "data", needs_portfolios=False),
         _page(eqt.tab_parameters, "Parameters", "parameters", needs_portfolios=False),
     ],
 }
 page = st.navigation(pages, position="top")
 
 allow_empty = page.url_path in (
-    "", "parameters", "data", "analytics", "trading", "trade-entry", "pre-trade",
+    "", "opportunities", "trading", "analytics", "decisions", "data", "parameters",
 )
 has_selection, status_slot = render_header(allow_empty)
 if not has_selection and not allow_empty:
