@@ -11,7 +11,7 @@ import streamlit as st
 import equalizer_tabs as eqt
 from helpers import runtime
 
-from . import pdf, snapshot
+from . import ideas, pdf, snapshot
 
 
 def _source_key(portfolios, positions, values, overlays, md):
@@ -54,10 +54,11 @@ def render_report(portfolios):
         st.session_state.report_source = key
         st.session_state.report_pdf = None
         st.session_state.report_snapshot = None
+        st.session_state.report_ranks = []
+        st.session_state.report_alternatives = []
+        st.session_state.report_selection = None
 
-    if st.button("Generate report", key="report_generate", type="primary"):
-        st.session_state.report_pdf = None
-        st.session_state.report_snapshot = None
+    if st.session_state.get("report_snapshot") is None:
         try:
             frozen = snapshot.capture(portfolios, positions, values, overlays, md,
                                       st.session_state.get("eq_md_generation") if md is not None else None,
@@ -65,14 +66,43 @@ def render_report(portfolios):
                                       recommendation_key=state.get("eq_res_key"), context_key=context_key,
                                       horizon=horizon, day=runtime.today(), earnings_days=earnings_days,
                                       analysis_data=state.get("portfolio_analysis_data"))
-            result = pdf.render(frozen)
-        except Exception as exc:  # noqa: BLE001 - report failure is shown and never leaves an old download
-            st.error(f"Report generation failed: {exc}")
+        except Exception as exc:  # noqa: BLE001 - capture errors must be visible
+            st.error(f"Report capture failed: {exc}")
+            return
         else:
             st.session_state.report_snapshot = frozen
-            st.session_state.report_pdf = result
 
     frozen = st.session_state.get("report_snapshot")
+    shares, alternatives = ideas.available(frozen)
+    share_labels = {row["Rank"]: ideas.label("share", row) for row in shares}
+    alt_labels = {row["Id"]: ideas.label("alternative", row) for row in alternatives}
+    ranks = st.multiselect("Ranked share trades", list(share_labels), format_func=share_labels.get,
+                           key="report_ranks")
+    alt_ids = st.multiselect("Eligible implementation alternatives", list(alt_labels), format_func=alt_labels.get,
+                             key="report_alternatives")
+    selected, ignored = ideas.resolve(frozen, ranks, alt_ids)
+    selection = (tuple(ranks), tuple(alt_ids))
+    if state.get("report_selection") != selection:
+        state.report_selection = selection
+        state.report_pdf = None
+    core_pages = 3 if not frozen.discovery.empty or shares else 2
+    st.caption(f"Selection preview: {len(selected)} idea page(s); {core_pages + len(selected)} total pages.")
+    st.caption("A linked alternative replaces matching selected shares; hold implementations remain independent.")
+    if ignored:
+        st.warning("Only the first alternative per ticker and intent is included. Ignored Id(s): "
+                   + ", ".join(map(str, ignored)))
+    if selected:
+        for kind, item in selected:
+            st.text(ideas.label(kind, item))
+    else:
+        st.caption("No trade ideas selected.")
+    if st.button("Generate report", key="report_generate", type="primary"):
+        state.report_pdf = None
+        try:
+            state.report_pdf = pdf.render(frozen, ranks, alt_ids)
+        except Exception as exc:  # noqa: BLE001 - generation errors must not leave an old download
+            st.error(f"Report generation failed: {exc}")
+
     if frozen is not None:
         if frozen.sleeve is not None:
             st.metric("Equity sleeve (CHF)", pdf.number(frozen.sleeve))
@@ -80,5 +110,6 @@ def render_report(portfolios):
         st.caption(frozen.notice)
         if frozen.opportunity_notice:
             st.caption(frozen.opportunity_notice)
-        st.download_button("Download PDF", st.session_state.report_pdf, file_name="equalizer-portfolio-review.pdf",
-                           mime="application/pdf", key="report_download")
+        if st.session_state.get("report_pdf") is not None:
+            st.download_button("Download PDF", st.session_state.report_pdf, file_name="equalizer-portfolio-review.pdf",
+                               mime="application/pdf", key="report_download")

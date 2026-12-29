@@ -1,4 +1,5 @@
 import socket
+from copy import deepcopy
 from unittest.mock import Mock
 
 import pandas as pd
@@ -8,6 +9,7 @@ from streamlit.util import calc_hash
 
 from helpers import equalizer_context
 from tests.test_navigation_redesign import app_env, start  # noqa: F401
+from tests.test_reporting_pdf import trade_example
 
 pytest_plugins = ("tests.stored_fixtures",)
 
@@ -180,3 +182,42 @@ def test_report_reuses_only_matching_recommendations_and_invalidates_download(ap
     assert app.session_state["report_pdf"] is None
     app.button(key="report_generate").click().run()
     assert app.session_state["report_snapshot"].recommendation is None
+
+
+def test_report_local_selection_preview_and_fresh_download(app_env, monkeypatch):
+    log = Mock()
+    monkeypatch.setattr("helpers.decision_log.log_trades", log)
+    app = start()
+    app.button(key="daily_refresh").click().run()
+    sample, _, _ = trade_example()
+    original = deepcopy(sample.recommendation)
+    app.session_state["eq_res"] = deepcopy(original)
+    trading = pd.DataFrame([{"Ticker": "KEEP", "Quantity": 7}])
+    app.session_state["trade_entries"] = trading.copy()
+    app._page_hash = calc_hash("report")
+    app.run()
+    assert not app.exception
+    app.multiselect(key="report_ranks").set_value([1, 2]).run()
+    assert not app.exception
+    assert any("2 idea page(s)" in c.value for c in app.caption)
+    app.button(key="report_generate").click().run()
+    first = app.session_state["report_pdf"]
+    assert first.startswith(b"%PDF")
+    app.multiselect(key="report_alternatives").set_value([10, 12, 11]).run()
+    assert not app.exception
+    assert app.session_state["report_pdf"] is None
+    assert any("3 idea page(s)" in c.value for c in app.caption)
+    assert any("Ignored" in w.value for w in app.warning)
+    app.button(key="report_generate").click().run()
+    assert app.session_state["report_pdf"] != first
+    pd.testing.assert_frame_equal(app.session_state["eq_res"]["trades"], original["trades"])
+    assert [a["Structure"] for a in app.session_state["eq_res"]["alternatives"]] == [
+        a["Structure"] for a in original["alternatives"]]
+    pd.testing.assert_frame_equal(app.session_state["trade_entries"], trading)
+    log.assert_not_called()
+    app.session_state["eq_md_generation"] += 1
+    app.run()
+    assert not app.exception
+    assert app.session_state["report_pdf"] is None
+    assert app.session_state["report_ranks"] == []
+    assert app.session_state["report_alternatives"] == []

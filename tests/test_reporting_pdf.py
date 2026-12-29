@@ -6,8 +6,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from helpers import daily_dashboard as daily, equalizer_context, overlays, risk
-from helpers.reporting import layout, opportunities, pdf, snapshot
+from helpers import alternatives, daily_dashboard as daily, equalizer_context, overlays, risk
+from helpers.reporting import charts, ideas, layout, opportunities, pdf, snapshot
 from tests.test_equalizer import engine_values, synthetic_market, synthetic_positions
 
 
@@ -91,6 +91,7 @@ def test_rendered_pdf_layout():
             print(f"{'full' if snap.valuation_date else 'reduced'} page {index + 1}: "
                   f"{heading}; {text.count_chars()} characters in bounds; {ink} non-white pixels; "
                   f"{chart_pixels} chart pixels")
+    check_selected_layout(pdfium)
 
 
 def test_discovery_and_recommendations_reconcile_with_upstream():
@@ -195,3 +196,102 @@ def test_portfolio_analysis_requires_current_positions_and_verifiable_values():
     with patch.object(layout, "page", record):
         pdf.render(report)
     assert any("P/E 23.50" in item.get_text() for item in pages[1].texts)
+
+
+def trade_example():
+    report, positions, values, md = example()
+    ticker = "AAA UW Equity"
+    trades = pd.DataFrame([
+        {"Rank": 1, "Ticker": ticker, "Action": "SELL", "Quantity": 100, "Intent": "Trim",
+         "Rationale": "Concentration", "On sheet": True, "Weight now": .2, "Target": .1,
+         "Weight after": .15, "Notional CHF": -10000},
+        {"Rank": 2, "Ticker": ticker, "Action": "BUY", "Quantity": 20, "Intent": "Add",
+         "Rationale": "Target", "On sheet": True},
+    ])
+    vol = pd.DataFrame({"IV pct": [95.], "Skew pct": [95.], "Options liquid": [True]}, index=[ticker])
+    linked, = alternatives.alternatives_for_trade(trades.iloc[0], report.holdings, md, vol, values)
+    held = alternatives.replacement_candidates(report.holdings, md, vol, set(), values)
+    hold = next(a for a in held if a["Structure"] == "Covered call")
+    linked["Id"], hold["Id"] = 10, 11
+    duplicate = {**linked, "Id": 12, "Structure": "Duplicate"}
+    report.recommendation = {"trades": trades, "alternatives": [linked, duplicate, hold]}
+    return report, linked, hold
+
+
+def test_effective_selection_replacements_and_pagination():
+    report, linked, hold = trade_example()
+    selected, ignored = ideas.resolve(report, [1, 2], [10, 12, 11])
+    assert ignored == [12]
+    assert [(kind, item.get("Rank", item.get("Id"))) for kind, item in selected] == [
+        ("share", 2), ("alternative", 10), ("alternative", 11)]
+    for ranks, ids, count in (([], [], 3), ([1], [], 4), ([1, 2], [], 5),
+                              ([1, 2], [10, 12, 11], 6)):
+        assert len(re.findall(rb"/Type\s*/Page\b", pdf.render(report, ranks, ids))) == count
+    pages = []
+    original = layout.page
+
+    def record(*args):
+        fig = original(*args)
+        pages.append(fig)
+        return fig
+
+    with patch.object(layout, "page", record):
+        pdf.render(report, [1, 2], [10, 12, 11])
+    texts = [" ".join(t.get_text() for t in fig.texts) for fig in pages[3:]]
+    assert "#2" in texts[0] and "BUY" in texts[0]
+    assert "Id 10" in texts[1] and linked["Legs"] in texts[1]
+    assert "Id 11" in texts[2] and hold["Legs"] in texts[2]
+    assert all("Id 12" not in text and "#1" not in text for text in texts)
+    assert linked["Structure"] != "Duplicate"
+    assert hold["Linked to"] == "holding"
+
+
+def test_matching_option_curves_and_fixed_pages():
+    report, linked, hold = trade_example()
+    for alt in (linked, hold):
+        payoff, greeks = charts.option_curves(alt)
+        pd.testing.assert_frame_equal(payoff, alternatives.payoff_curve(alt))
+        pd.testing.assert_frame_equal(greeks, alternatives.greeks_curve(alt))
+        fig = layout.page("Test", report, 1)
+        charts.draw(fig, "alternative", alt)
+        np.testing.assert_allclose(fig.axes[0].lines[0].get_ydata(), payoff["Alternative CHF"])
+        np.testing.assert_allclose(fig.axes[1].lines[0].get_ydata(), greeks["Delta (shares)"])
+        assert fig.axes[0].get_title() == "Expiry P&L (CHF)"
+        import matplotlib.pyplot as plt
+        plt.close(fig)
+    report.recommendation["alternatives"][0] = {
+        "Id": 10, "Ticker": "AAA UW Equity", "Eligible": True, "Intent": "Trim", "Linked to": "trade",
+        "Structure": "Long " * 40, "Legs": "Sell 100 call K=123; " + "terms " * 100,
+        "Tenor (d)": 90,
+    }
+    pages = []
+    original = layout.page
+    def record(*args):
+        fig = original(*args)
+        pages.append(fig)
+        return fig
+    with patch.object(layout, "page", record):
+        pdf.render(report, [1], [10])
+    text = "\n".join(t.get_text() for t in pages[-1].texts)
+    assert "Sell 100 call K=123" in text
+    assert "Option charts unavailable" in text and "Unavailable" in text
+    assert len(pages) == 4
+
+
+def check_selected_layout(pdfium):
+    report, _, _ = trade_example()
+    doc = pdfium.PdfDocument(pdf.render(report, [1, 2], [10, 11]))
+    assert len(doc) == 6
+    for i, page in enumerate(doc):
+        text = page.get_textpage()
+        content = text.get_text_range()
+        if i >= 3:
+            assert "Trade idea" in content and "Current position" in content
+        for char in range(text.count_chars()):
+            left, bottom, right, top = text.get_charbox(char)
+            assert -1 <= left <= right <= page.get_width() + 1
+            assert -1 <= bottom <= top <= page.get_height() + 1
+        image = np.asarray(page.render(scale=1).to_pil().convert("RGB"))
+        ink = (image < 240).any(axis=2).sum()
+        assert ink > 2000
+        print(f"selected page {i + 1}: {text.count_chars()} characters in bounds; {ink} ink pixels")

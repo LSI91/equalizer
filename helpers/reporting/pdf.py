@@ -2,12 +2,13 @@
 
 from io import BytesIO
 import math
+import textwrap
 
 import matplotlib.pyplot as plt
 from matplotlib.backends.backend_pdf import PdfPages
 import pandas as pd
 
-from . import layout
+from . import charts, ideas, layout
 
 
 def number(value, fmt=",.0f"):
@@ -36,11 +37,13 @@ def allocations(snapshot):
         ascending=False) / snapshot.sleeve
 
 
-def render(snapshot):
+def render(snapshot, selected_ranks=(), selected_alt_ids=()):
     out = BytesIO()
     trades = snapshot.recommendation.get("trades", pd.DataFrame()) if snapshot.recommendation else pd.DataFrame()
     has_opportunities = not snapshot.discovery.empty or not trades.empty
-    total = 3 if has_opportunities else 2
+    selected, _ = ideas.resolve(snapshot, selected_ranks, selected_alt_ids)
+    core_pages = 3 if has_opportunities else 2
+    total = core_pages + len(selected)
     with PdfPages(out) as pdf:
         fig = layout.page("Current portfolio", snapshot, 1, total)
         h = held(snapshot)
@@ -67,7 +70,7 @@ def render(snapshot):
             fig.text(.055, .135, "Values above are position-file values, not current market valuations.",
                      fontsize=9, color=layout.GREY)
         fig.text(.055, .105, layout.short(snapshot.notice, 140), fontsize=8.5, color=layout.GREY)
-        if total == 2 and snapshot.opportunity_notice:
+        if core_pages == 2 and snapshot.opportunity_notice:
             fig.text(.055, .077, layout.short(snapshot.opportunity_notice, 140), fontsize=8, color=layout.GREY)
         pdf.savefig(fig)
         plt.close(fig)
@@ -169,6 +172,54 @@ def render(snapshot):
             else:
                 fig.text(.055, .105, "Engine actions are proposals, not executed trades; research is not an approved trade.",
                          fontsize=8, color=layout.GREY)
+            pdf.savefig(fig)
+            plt.close(fig)
+        for index, (kind, item) in enumerate(selected, start=core_pages + 1):
+            fig = layout.page("Trade idea", snapshot, index, total)
+            fig.text(.055, .813, layout.short(ideas.label(kind, item), 72),
+                     fontsize=11, color=layout.NAVY, weight="bold")
+            ticker = item.get("Ticker")
+            holding = snapshot.holdings.loc[ticker] if ticker in snapshot.holdings.index else None
+            qty = holding.get("Qty") if isinstance(holding, pd.Series) else None
+            fig.text(.055, .765, f"Current position: {number(qty, ',.2f')} shares",
+                     fontsize=9, color=layout.GREY)
+            if kind == "share":
+                terms = (f"{item.get('Action', 'Unavailable')} {number(item.get('Quantity'), ',.0f')} shares"
+                         f" | Intent: {item.get('Intent', 'Unavailable')}"
+                         f" | Notional CHF: {number(item.get('Notional CHF'))}")
+                metrics = (f"Current / target / after: {number(item.get('Weight now'), '.1%')} / "
+                           f"{number(item.get('Target'), '.1%')} / {number(item.get('Weight after'), '.1%')}"
+                           f" | Score: {number(item.get('Score'), '.1f')}")
+                rationale = item.get("Rationale")
+                risks = item.get("Warnings")
+            else:
+                terms = item.get("Legs") or "Transaction legs unavailable"
+                fig.text(.055, .735, layout.short(
+                    f"{item.get('Structure', 'Unavailable')} | Tenor: {item.get('Tenor (d)', 'Unavailable')} days",
+                    60), fontsize=8, color=layout.GREY)
+                metrics = (f"Premium CHF: {number(item.get('Premium CHF'))} | "
+                           f"Delta-eq CHF: {number(item.get('Delta-eq CHF'))} | "
+                           f"Cash reserved CHF: {number(item.get('Cash reserved CHF'))} | "
+                           f"Vega CHF/pt: {number(item.get('Vega CHF/pt'))} | "
+                           f"Theta CHF/day: {number(item.get('Theta CHF/day'))}")
+                rationale = item.get("Why")
+                risks = item.get("Warnings")
+            def block(title, value, y, max_lines=3):
+                fig.text(.055, y, title, fontsize=9, color=layout.TEAL, weight="bold")
+                text = str(value) if value is not None and pd.notna(value) and str(value).strip() else "Unavailable"
+                lines = textwrap.wrap(" ".join(text.split()), width=57, break_long_words=True)
+                if len(lines) > max_lines:
+                    lines = lines[:max_lines]
+                    lines[-1] = layout.short(lines[-1], 54) + "..."
+                for n, line in enumerate(lines):
+                    fig.text(.055, y - .032 * (n + 1), line, fontsize=8.5, color=layout.NAVY)
+            block("TRANSACTION  /  ENGINE PROPOSAL", terms, .71)
+            block("METRICS  /  HYPOTHETICAL", metrics, .565, 2)
+            block("RATIONALE", rationale, .445, 3)
+            block("RISKS / WARNINGS", risks, .28, 3)
+            fig.text(.055, .105, "Model output and hypothetical impact; not an executed trade.",
+                     fontsize=8, color=layout.GREY)
+            charts.draw(fig, kind, item)
             pdf.savefig(fig)
             plt.close(fig)
     return out.getvalue()
