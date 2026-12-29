@@ -190,6 +190,7 @@ def test_landing_refresh_filters_and_drilldown_reuse_live_context(capture, tmp_p
         assert list(daily.load_snapshots(daily.scope_key(names, values), day, db)) == [day]
         app.button(key="daily_open_vol").click().run()
         assert not app.exception
+        assert app.selectbox(key="analytics_section").value == "Vol dashboard"
         assert app.selectbox(key="eq_vol_name").value == b
         load.assert_called_once()
         offline = AppTest.from_file("streamlit_app.py", default_timeout=30).run()

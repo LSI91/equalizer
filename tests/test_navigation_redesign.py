@@ -168,7 +168,7 @@ def test_failed_analysis_page_refresh_clears_loaded_status(app_env):
     _, _, load, analyse, recommend = app_env
     app = start()
     refresh(app)
-    app._page_hash = calc_hash("risk")
+    app._page_hash = calc_hash("analytics")
     app.run()
     assert not app.exception
     load.side_effect = RuntimeError("synthetic failure")
@@ -213,7 +213,7 @@ def test_dashboard_filters_survive_page_navigation(app_env):
     refresh(app)
     app.text_input(key="daily_search").set_value("AAA").run()
     assert not app.exception
-    app._page_hash = calc_hash("risk")
+    app._page_hash = calc_hash("analytics")
     app.run()
     assert not app.exception
     app._page_hash = calc_hash("opportunities")

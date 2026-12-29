@@ -58,7 +58,7 @@ def init_state():
         st.session_state.setdefault(key, None)
     st.session_state.setdefault("eq_md_generation", 0)
     # Keep dashboard widgets alive when a page switch interrupts their render.
-    for key in _DASHBOARD_WIDGET_KEYS:
+    for key in (*_DASHBOARD_WIDGET_KEYS, "analytics_section", "eq_vol_regimes", "eq_vol_name"):
         if key in st.session_state:
             st.session_state[key] = st.session_state[key]
 
@@ -306,7 +306,7 @@ def _prepare(portfolios: tuple, key: str, need_result: bool = False):
     return positions, ctx, res
 
 
-def tab_daily_dashboard(portfolios: tuple, destinations: dict):
+def tab_daily_dashboard(portfolios: tuple, analytics_page):
     from helpers import daily_dashboard as daily
     from helpers import daily_dashboard_ui as view
 
@@ -383,7 +383,7 @@ def tab_daily_dashboard(portfolios: tuple, destinations: dict):
             frame, dates = daily.add_changes(frame, captured, snapshots)
     _restore_dashboard_widgets(frame)
     _save_dashboard_widgets()
-    view.render(history, frame, captured, dates, ctx, result, values, destinations,
+    view.render(history, frame, captured, dates, ctx, result, values, analytics_page,
                 recommendation_renderer=render_recommendations, can_recommend=result is not None and ctx is not None,
                 watchlist_only=positions.empty and bool(names))
     _save_dashboard_widgets()
@@ -911,10 +911,19 @@ def tab_vol_dashboard(portfolios: tuple):
     vt.insert(1, "Weight", (h["MV CHF"] / ctx["sleeve"]).reindex(vt.index))
     regimes = sorted(vt["Vol regime"].dropna().unique().tolist())
     focus = st.session_state.get("daily_focus_vol")
+    selected = st.session_state.get("eq_vol_regimes")
+    if selected is not None:
+        selected = [r for r in selected if r in regimes]
+        st.session_state.eq_vol_regimes = selected
     if focus in vt.index:
         st.session_state.pop("daily_focus_vol")
         st.session_state.eq_vol_name = focus
-        st.session_state.pop("eq_vol_regimes", None)
+        regime = vt.at[focus, "Vol regime"]
+        if selected is not None:
+            selected = [r for r in selected if r in regimes]
+            if pd.notna(regime) and regime not in selected:
+                selected.append(regime)
+            st.session_state.eq_vol_regimes = selected
     pick = st.multiselect("Vol regime", regimes, default=regimes, key="eq_vol_regimes")
     shown = vt[vt["Vol regime"].isin(pick)]
 
@@ -944,6 +953,9 @@ def tab_vol_dashboard(portfolios: tuple):
 
     st.subheader("IV and skew history")
     names = shown.index.tolist() or vt.index.tolist()
+    selected_name = st.session_state.get("eq_vol_name")
+    if selected_name in vt.index and selected_name not in names and pd.isna(vt.at[selected_name, "Vol regime"]):
+        names.append(selected_name)
     t = st.selectbox("Name", names, format_func=lambda x: f"{x} - {vt.at[x, 'Description']}", key="eq_vol_name")
     hist = vol_mod.iv_history(ctx["md"], t)
     if hist.empty:

@@ -2341,33 +2341,58 @@ def _page(func, title: str, url_path: str, default: bool = False, needs_portfoli
     return st.Page(run, title=title, url_path=url_path, default=default)
 
 
-dashboard_destinations = {
-    "risk": _page(eqt.tab_risk, "Risk & signals", "risk"),
-    "vol": _page(eqt.tab_vol_dashboard, "Vol dashboard", "vol"),
-}
+def tab_analytics():
+    sections = (
+        "Risk & signals", "Vol dashboard", "Portfolio analysis", "Attribution",
+        "Scenario analysis", "Put spread overlay", "Overlay book",
+    )
+    request = st.session_state.pop("analytics_section_request", None)
+    if request in sections:
+        st.session_state.analytics_section = request
+    section = st.selectbox("Analytics section", sections, key="analytics_section")
+    portfolios = _selected_portfolios()
+    if not portfolios and section != "Put spread overlay":
+        watchlist_access = section in ("Risk & signals", "Vol dashboard") and bool(
+            st.session_state.eq_params.get("portfolio.watchlist")
+        )
+        if not watchlist_access:
+            st.info("Select at least one portfolio to use this section."
+                    + (" Alternatively, add a watchlist in Parameters." if section in
+                       ("Risk & signals", "Vol dashboard") else ""))
+            return
+    if section == "Risk & signals":
+        eqt.tab_risk(portfolios)
+    elif section == "Vol dashboard":
+        eqt.tab_vol_dashboard(portfolios)
+    elif section == "Portfolio analysis":
+        tab_portfolio_analysis()
+    elif section == "Attribution":
+        tab_attribution()
+    elif section == "Scenario analysis":
+        tab_scenario()
+    elif section == "Put spread overlay":
+        tab_put_spread_overlay()
+    else:
+        st.caption("Inspect held derivatives and their incremental exposure; use Put spread overlay for prospective analysis.")
+        eqt.tab_overlays(portfolios)
+
+
+analytics_page = _page(tab_analytics, "Analytics", "analytics", needs_portfolios=False)
 pages = {
     "": [
-        _page(lambda p: eqt.tab_daily_dashboard(p, dashboard_destinations),
+        _page(lambda p: eqt.tab_daily_dashboard(p, analytics_page),
               "Opportunities", "opportunities", default=True),
-        *dashboard_destinations.values(),
-        _page(eqt.tab_overlays, "Overlay book", "overlays"),
+        analytics_page,
         _page(eqt.tab_decision_log, "Decision log", "decisions", needs_portfolios=False),
-        _page(eqt.tab_parameters, "Parameters", "parameters", needs_portfolios=False),
-        _page(workspace_ui.render, "Data & workspace", "data", needs_portfolios=False),
-    ],
-    "Analytics": [
         _page(tab_trade_entry, "Trade entry", "trade-entry", needs_portfolios=False),
         _page(tab_pre_trade_check, "Pre-trade check", "pre-trade", needs_portfolios=False),
-        _page(tab_portfolio_analysis, "Portfolio analysis", "portfolio-analysis", needs_portfolios=False),
-        _page(tab_attribution, "Attribution", "attribution", needs_portfolios=False),
-        _page(tab_scenario, "Scenario analysis", "scenario", needs_portfolios=False),
-        _page(tab_put_spread_overlay, "Put spread overlay", "put-spread-overlay", needs_portfolios=False),
+        _page(workspace_ui.render, "Data & workspace", "data", needs_portfolios=False),
+        _page(eqt.tab_parameters, "Parameters", "parameters", needs_portfolios=False),
     ],
 }
 page = st.navigation(pages, position="top")
 
-allow_empty = (page.url_path in ("", "parameters", "data")
-               or (page.url_path in ("risk", "vol") and bool(st.session_state.eq_params.get("portfolio.watchlist"))))
+allow_empty = page.url_path in ("", "parameters", "data", "analytics")
 has_selection, status_slot = render_header(allow_empty)
 if not has_selection and not allow_empty:
     render_status(status_slot)

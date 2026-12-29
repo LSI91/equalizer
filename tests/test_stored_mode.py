@@ -556,10 +556,14 @@ def test_every_page_renders_in_stored_mode(stored, monkeypatch):
     from streamlit.testing.v1 import AppTest
     from streamlit.util import calc_hash
 
+    network_attempts = []
+
     def no_network(*args, **kwargs):
+        network_attempts.append((args, kwargs))
         raise AssertionError("stored mode attempted a network connection")
 
     monkeypatch.setattr(socket, "create_connection", no_network)
+    monkeypatch.setattr(socket.socket, "connect", no_network)
     app = AppTest.from_file("streamlit_app.py", default_timeout=180).run()
     assert not app.exception
     assert any("Stored data as of" in str(m.value) for m in app.markdown)
@@ -575,14 +579,23 @@ def test_every_page_renders_in_stored_mode(stored, monkeypatch):
     assert any(h.value == "Full recommendation package" for h in app.header)
     assert any(h.value == "Trade sheet (shares)" for h in app.subheader)
     assert not any(b.label == "Refresh peer lists" for b in app.button)
-    for path in ("risk", "vol", "overlays", "decisions", "parameters", "data", "trade-entry",
-                 "pre-trade", "portfolio-analysis", "attribution", "scenario", "put-spread-overlay"):
+    app._page_hash = calc_hash("analytics")
+    app.run()
+    assert not app.exception
+    for section in ("Risk & signals", "Vol dashboard", "Portfolio analysis", "Attribution",
+                    "Scenario analysis", "Put spread overlay", "Overlay book"):
+        app.selectbox(key="analytics_section").set_value(section).run()
+        assert not app.exception, (section, app.exception)
+        if section == "Risk & signals":
+            assert app.button(key="eq_peers_risk").disabled
+        load = [b for b in app.button if str(b.key).startswith("eq_load_")
+                or b.key in ("portfolio_analysis_load_button", "attribution_load_button")]
+        for button in load:
+            if not button.disabled:
+                button.click().run()
+                assert not app.exception, (section, app.exception)
+    for path in ("decisions", "parameters", "data", "trade-entry", "pre-trade"):
         app._page_hash = calc_hash(path)
         app.run()
         assert not app.exception, (path, app.exception)
-        if path == "risk":
-            assert app.button(key="eq_peers_risk").disabled
-        load = [b for b in app.button if str(b.key).startswith("eq_load_")]
-        if load and not load[0].disabled:
-            load[0].click().run()
-            assert not app.exception, (path, app.exception)
+    assert not network_attempts
