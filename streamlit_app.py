@@ -2420,7 +2420,7 @@ def tab_analytics():
 def tab_report(portfolios):
     from helpers.reporting.view import render_report
 
-    render_report(portfolios)
+    render_report(portfolios, _pre_trade_signature, _build_proposed_positions)
 
 
 analytics_page = _page(tab_analytics, "Analytics", "analytics", needs_portfolios=False)

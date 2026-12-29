@@ -1,5 +1,6 @@
 import socket
 from copy import deepcopy
+from datetime import timedelta
 from unittest.mock import Mock
 
 import pandas as pd
@@ -9,7 +10,7 @@ from streamlit.util import calc_hash
 
 from helpers import equalizer_context
 from tests.test_navigation_redesign import app_env, start  # noqa: F401
-from tests.test_reporting_pdf import trade_example
+from tests.test_reporting_pdf import _trading_builder, trade_example
 
 pytest_plugins = ("tests.stored_fixtures",)
 
@@ -221,3 +222,38 @@ def test_report_local_selection_preview_and_fresh_download(app_env, monkeypatch)
     assert app.session_state["report_pdf"] is None
     assert app.session_state["report_ranks"] == []
     assert app.session_state["report_alternatives"] == []
+
+
+def test_comparison_inputs_invalidate_download_without_changing_trading(app_env):
+    day, _, load, _, _ = app_env
+    app = start()
+    app.button(key="daily_refresh").click().run()
+    sample, _, _ = trade_example()
+    app.session_state["eq_res"] = deepcopy(sample.recommendation)
+    app._page_hash = calc_hash("report")
+    app.run()
+    positions = app.session_state["report_snapshot"].positions.copy()
+    entries = pd.DataFrame([{"Ticker": "AAA UW Equity", "Action": "SELL", "Quantity": 100,
+                             "Custom ticker": "", "Position currency": "USD"}])
+    proposed, _, _ = _trading_builder()(positions.copy(), entries)
+    stored = {"current": {"positions": positions, "metrics": {"volatility": .2}},
+              "new": {"positions": proposed, "metrics": {"volatility": .15}, "status": "success"}}
+    today = day[0].date()
+    signature = (tuple(app.session_state["eq_selected_portfolios"]),
+                 str(today - timedelta(days=365)), str(today))
+    app.session_state["pre_trade_input_signature"] = signature
+    app.session_state["pre_trade_last_status"] = "success"
+    app.session_state["pre_trade_portfolio_data"] = deepcopy(stored)
+    app.run()
+    app.multiselect(key="report_ranks").set_value([1]).run()
+    app.button(key="report_generate").click().run()
+    assert not app.exception
+    assert app.session_state["report_pdf"].startswith(b"%PDF")
+    pd.testing.assert_frame_equal(app.session_state["pre_trade_portfolio_data"]["new"]["positions"], proposed)
+    changed = deepcopy(stored)
+    changed["new"]["metrics"]["volatility"] = .16
+    app.session_state["pre_trade_portfolio_data"] = changed
+    app.run()
+    assert not app.exception
+    assert app.session_state["report_pdf"] is None
+    assert load.call_count == 1
