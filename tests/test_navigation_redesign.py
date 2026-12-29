@@ -97,6 +97,121 @@ def assert_not_current(app):
     assert any("Market data not loaded" in str(m.value) for m in app.markdown)
 
 
+def test_navigation_order_default_and_configuration_without_portfolios(app_env, monkeypatch):
+    _, files, load, _, _ = app_env
+    files.clear()
+    monkeypatch.setattr("helpers.user_data.export_bundle", lambda *args: b"{}")
+    registered = []
+    metadata = {}
+    original_page = st.Page
+    original_navigation = st.navigation
+
+    def record_page(*args, **kwargs):
+        page = original_page(*args, **kwargs)
+        metadata[id(page)] = (kwargs["title"], kwargs["url_path"], kwargs["default"])
+        return page
+
+    def record_navigation(pages, *args, **kwargs):
+        registered[:] = [metadata[id(page)] for page in pages[""]]
+        return original_navigation(pages, *args, **kwargs)
+
+    monkeypatch.setattr(st, "Page", record_page)
+    monkeypatch.setattr(st, "navigation", record_navigation)
+    app = start()
+    assert registered == [
+        ("Opportunities", "opportunities", True),
+        ("Trading", "trading", False),
+        ("Analytics", "analytics", False),
+        ("Decision log", "decisions", False),
+        ("Data", "data", False),
+        ("Parameters", "parameters", False),
+    ]
+    assert app.title[0].value == "Opportunities"
+    for path, heading in (("data", "Data & workspace"), ("parameters", "Parameters")):
+        app._page_hash = calc_hash(path)
+        app.run()
+        assert not app.exception
+        assert any(header.value == heading for header in app.header)
+        assert app.session_state["eq_selected_portfolios"] == []
+    load.assert_not_called()
+
+
+def test_discovery_review_trading_and_analytics_round_trip(app_env, trading_editor_spy):
+    _, _, load, analyse, recommend = app_env
+    app = start()
+    load.assert_not_called()
+    refresh(app)
+    ticker = app.selectbox(key="daily_focus").value
+    sector = app.session_state["daily_live"].loc[ticker, "Sector"]
+    app.selectbox(key="daily_source").set_value("Holdings").run()
+    app.multiselect(key="daily_sectors").set_value([sector]).run()
+    app.text_input(key="daily_search").set_value(ticker.split()[0]).run()
+    app.selectbox(key="daily_earnings").set_value(30).run()
+    app.segmented_control(key="daily_horizon").set_value("1W").run()
+    app.button(key="daily_open_rec").click().run()
+    assert not app.exception
+    assert any(f"Focused review · {ticker}" in item.value for item in app.subheader)
+    assert len([item for item in app.selectbox if item.key == "daily_focus"]) == 1
+
+    app._page_hash = calc_hash("trading")
+    trading_editor_spy.run(app)
+    assert not app.exception
+    trading_editor_spy.assert_single_trading_editor()
+    assert len([item for item in app.multiselect if item.key == "selected_portfolios"]) == 1
+    assert len([item for item in app.button if item.key == "pre_trade_retrieve_button"]) == 1
+    assert any("Market data 12:00" in str(item.value) for item in app.markdown)
+
+    for code, section in (("risk", "Risk & signals"), ("vol", "Vol dashboard")):
+        app._page_hash = calc_hash("opportunities")
+        app.run()
+        assert not app.exception
+        assert app.selectbox(key="daily_focus").value == ticker
+        assert app.selectbox(key="daily_source").value == "Holdings"
+        assert app.multiselect(key="daily_sectors").value == [sector]
+        assert app.text_input(key="daily_search").value == ticker.split()[0]
+        assert app.selectbox(key="daily_earnings").value == 30
+        assert app.segmented_control(key="daily_horizon").value == "1W"
+        app.button(key=f"daily_open_{code}").click().run()
+        assert not app.exception
+        assert app.selectbox(key="analytics_section").value == section
+        assert len([item for item in app.multiselect if item.key == "selected_portfolios"]) == 1
+        assert any("Market data 12:00" in str(item.value) for item in app.markdown)
+        if code == "risk":
+            assert app.session_state["daily_focus_risk"] == ticker
+        else:
+            assert app.selectbox(key="eq_vol_name").value == ticker
+
+    app._page_hash = calc_hash("opportunities")
+    app.run()
+    assert not app.exception
+    assert app.selectbox(key="daily_focus").value == ticker
+    assert app.text_input(key="daily_search").value == ticker.split()[0]
+    assert app.multiselect(key="daily_sectors").value == [sector]
+    assert (load.call_count, analyse.call_count, recommend.call_count) == (1, 1, 1)
+
+
+def test_decision_log_does_not_use_stale_market_context(app_env, monkeypatch):
+    day, _, load, _, _ = app_env
+    log = pd.DataFrame([{"id": 1, "status": "Proposed", "action": "BUY"}])
+    monkeypatch.setattr(eqt.dlog, "read", lambda: log.copy())
+    performance = Mock(return_value=log.copy())
+    monkeypatch.setattr(eqt.dlog, "performance", performance)
+    app = start()
+    refresh(app)
+    app._page_hash = calc_hash("decisions")
+    app.run()
+    assert not app.exception
+    performance.assert_called_once()
+    performance.reset_mock()
+    day[0] += pd.Timedelta(days=1)
+    app.run()
+    assert not app.exception
+    performance.assert_not_called()
+    assert_not_current(app)
+    assert any("Load market data" in item.value for item in app.caption)
+    load.assert_called_once()
+
+
 def test_compatible_reruns_and_same_timestamp_replacement(app_env):
     _, _, load, analyse, recommend = app_env
     app = start()
@@ -449,7 +564,7 @@ def test_opportunities_embeds_focused_and_full_package_review_without_extra_load
 
     monkeypatch.setattr(eqt.st, "plotly_chart", record_chart)
     app = start()
-    assert app.title[0].value == "Daily Investment Dashboard"
+    assert app.title[0].value == "Opportunities"
     refresh(app)
     assert (load.call_count, analyse.call_count, recommend.call_count) == (1, 1, 1)
     assert len([selector for selector in app.selectbox if selector.key == "daily_focus"]) == 1

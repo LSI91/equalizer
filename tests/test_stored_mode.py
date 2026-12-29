@@ -555,8 +555,11 @@ def test_configuration_bundle_round_trip(stored, tmp_path):
 def test_every_page_renders_in_stored_mode(stored, monkeypatch):
     from streamlit.testing.v1 import AppTest
     from streamlit.util import calc_hash
+    from unittest.mock import Mock
 
     network_attempts = []
+    market_load = Mock(wraps=ec.load_market)
+    monkeypatch.setattr(ec, "load_market", market_load)
 
     def no_network(*args, **kwargs):
         network_attempts.append((args, kwargs))
@@ -567,8 +570,10 @@ def test_every_page_renders_in_stored_mode(stored, monkeypatch):
     app = AppTest.from_file("streamlit_app.py", default_timeout=180).run()
     assert not app.exception
     assert any("Stored data as of" in str(m.value) for m in app.markdown)
+    market_load.assert_not_called()
     app.button(key="daily_refresh").click().run()
     assert not app.exception
+    market_load.assert_called_once()
     ticker = app.selectbox(key="daily_focus").value
     app.button(key="daily_open_rec").click().run()
     assert not app.exception

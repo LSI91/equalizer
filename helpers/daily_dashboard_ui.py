@@ -141,7 +141,7 @@ def _drilldown(frame, universe, analytics_page, can_recommend):
                 st.session_state[f"daily_focus_{code}"] = ticker
                 st.session_state.analytics_section_request = "Risk & signals" if code == "risk" else "Vol dashboard"
                 st.switch_page(analytics_page)
-        if st.button("Review focused idea", key="daily_open_rec", disabled=not can_recommend):
+        if st.button("Review focused idea", key="daily_open_rec", type="primary", disabled=not can_recommend):
             st.session_state.daily_full_package = False
             st.session_state.daily_review_focus = ticker
 

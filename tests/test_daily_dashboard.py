@@ -172,7 +172,7 @@ def test_landing_refresh_filters_and_drilldown_reuse_live_context(capture, tmp_p
         view.cached_pulse.clear()
         app = AppTest.from_file("streamlit_app.py", default_timeout=30).run()
         assert not app.exception
-        assert app.title[0].value == "Daily Investment Dashboard"
+        assert app.title[0].value == "Opportunities"
         load.assert_not_called()
         app.button(key="daily_refresh").click().run()
         assert not app.exception
@@ -211,7 +211,7 @@ def test_market_only_landing_does_not_require_portfolio_or_bloomberg(tmp_path):
         view.cached_pulse.clear()
         app = AppTest.from_file("streamlit_app.py", default_timeout=30).run()
         assert not app.exception
-        assert app.title[0].value == "Daily Investment Dashboard"
+        assert app.title[0].value == "Opportunities"
         assert "Market pulse" in [h.value for h in app.subheader]
         app.button(key="daily_refresh").click().run()
         assert not app.exception

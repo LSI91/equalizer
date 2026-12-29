@@ -310,9 +310,9 @@ def tab_daily_dashboard(portfolios: tuple, analytics_page):
     from helpers import daily_dashboard as daily
     from helpers import daily_dashboard_ui as view
 
-    st.title("Daily Investment Dashboard")
+    st.title("Opportunities")
     stored = runtime.is_stored()
-    st.caption("Market moves, stock signals, volatility and catalysts in one view. "
+    st.caption("Screen market moves and stock signals, then review an idea or open its supporting analytics. "
                + (f"Stored data as of {runtime.dataset().as_of}: refresh re-reads the dataset."
                   if stored else "Refresh for a Bloomberg capture; filters never fetch new data."))
     values = _values()
@@ -1096,9 +1096,20 @@ def tab_decision_log():
                "trade earned; for rejected or proposed ideas, what acting would have earned.")
     log = dlog.read()
     if log.empty:
-        st.info("No decisions logged yet. Use 'Log decisions' in Recommendations.")
+        st.info("No decisions logged yet. Open the full-package review in Opportunities to log decisions.")
         return
     ctx = st.session_state.get("eq_ctx")
+    if ctx is not None:
+        try:
+            portfolios = tuple(st.session_state.get("eq_selected_portfolios") or ())
+            positions = _positions(portfolios) if portfolios else pd.DataFrame()
+            if not market_compatible(positions, portfolios):
+                invalidate_market()
+                ctx = None
+        except Exception as exc:  # noqa: BLE001 - surfaced to the user
+            invalidate_market()
+            ctx = None
+            st.warning(f"Market data status unavailable: {exc}")
     if ctx is not None:
         h = ctx["holdings"]
         spot = h["Spot"].dropna().to_dict()
