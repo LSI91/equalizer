@@ -50,6 +50,7 @@ if "trade_entries" not in st.session_state:
 _SELECTION_DEPENDENT_STATE = (
     "pre_trade_portfolio_data",
     "pre_trade_last_status",
+    "pre_trade_input_signature",
     "portfolio_analysis_data",
     "portfolio_analysis_last_status",
     "attribution_data",
@@ -160,7 +161,7 @@ def _empty_trade_entries_df() -> pd.DataFrame:
 
 
 def _existing_ticker_options() -> list:
-    """Return sorted existing portfolio tickers for Trade Entry dropdown."""
+    """Return sorted existing portfolio tickers for the Trading editor."""
     try:
         df_pos = dc.load_positions(False, _selected_portfolios())
     except Exception:
@@ -304,7 +305,7 @@ def _build_proposed_positions(
 
 
 def _load_current_and_proposed_positions(lookthrough_enabled=False):
-    """Load current positions and build the proposed portfolio from Trade Entry rows."""
+    """Load current positions and build the proposed portfolio from applied Trading rows."""
     df_current = dc.load_positions(lookthrough_enabled, _selected_portfolios()).copy()
     if df_current is None or df_current.empty:
         return None, None, False, "no_positions", "No equity positions found in the selected portfolios"
@@ -328,13 +329,44 @@ def _load_current_and_proposed_positions(lookthrough_enabled=False):
     return df_current, df_proposed, True, "success", None
 
 
-def tab_trade_entry():
-    """Trade Entry Tab used to build the proposed portfolio across the app."""
-    st.header("Trade entry")
-    st.caption(
-        "Enter proposed trades. The new portfolio is computed as current portfolio +/- these trades and used by the other tabs."
-    )
+def _trade_frames_equal(left: pd.DataFrame, right: pd.DataFrame) -> bool:
+    columns = ["Action", "Ticker", "Custom ticker", "Quantity", "Position currency"]
+    left_values = left.reindex(columns=columns).fillna("").astype(str).reset_index(drop=True)
+    right_values = right.reindex(columns=columns).fillna("").astype(str).reset_index(drop=True)
+    return left_values.equals(right_values)
 
+
+def _clear_pre_trade_results():
+    st.session_state.pre_trade_portfolio_data = None
+    st.session_state.pre_trade_last_status = None
+    st.session_state.pre_trade_input_signature = None
+
+
+def _clear_trade_entries():
+    st.session_state.trade_entries = _empty_trade_entries_df()
+    _clear_pre_trade_results()
+    st.session_state.pop("trade_entry_editor", None)
+
+
+def _pre_trade_signature() -> tuple:
+    today = runtime.now().date()
+    start_date = st.session_state.get("pre_trade_start_date", today - timedelta(days=365))
+    end_date = st.session_state.get("pre_trade_end_date", today)
+    return tuple(_selected_portfolios()), str(start_date), str(end_date)
+
+
+def tab_trading_workflow():
+    """Edit proposed trades, apply them, then explicitly evaluate the applied portfolio."""
+    st.header("Trading")
+    signature = _pre_trade_signature()
+    previous_signature = st.session_state.get("pre_trade_input_signature")
+    if (previous_signature != signature
+            and (previous_signature is not None or st.session_state.get("pre_trade_portfolio_data") is not None
+                 or st.session_state.get("pre_trade_last_status") is not None)):
+        _clear_pre_trade_results()
+
+    st.subheader("1. Proposed trades")
+    st.caption("Edits remain unapplied until you choose Apply. Only applied, valid BUY/SELL rows are evaluated.")
     default_trades = st.session_state.get("trade_entries", _empty_trade_entries_df())
     if "Custom ticker" not in default_trades.columns:
         default_trades = default_trades.copy()
@@ -386,31 +418,36 @@ def tab_trade_entry():
     with col1:
         apply_trades = st.button("Apply Trades", use_container_width=True, key="trade_entry_apply")
     with col2:
-        clear_trades = st.button("Clear Trades", use_container_width=True, key="trade_entry_clear")
-
-    if clear_trades:
-        st.session_state.trade_entries = _empty_trade_entries_df()
-        if "trade_entry_editor" in st.session_state:
-            del st.session_state["trade_entry_editor"]
-        st.rerun()
+        st.button("Clear Trades", use_container_width=True, key="trade_entry_clear",
+                  on_click=_clear_trade_entries)
 
     if apply_trades:
         normalized = _normalize_trade_entries(trade_editor)
         st.session_state.trade_entries = trade_editor.copy()
-
+        _clear_pre_trade_results()
         if normalized.empty:
-            st.warning("No valid trades entered. Required fields: Action (BUY/SELL), Ticker, Quantity (non-zero).")
-            return
-
-        st.success(f"{len(normalized)} valid trade rows applied.")
+            st.warning("No valid trades applied. Required fields: Action (BUY/SELL), Ticker, Quantity (non-zero).")
+        else:
+            st.success(f"{len(normalized)} valid trade rows applied.")
+            invalid_count = len(trade_editor) - len(normalized)
+            if invalid_count:
+                st.warning(f"{invalid_count} incomplete or invalid row(s) are ignored in the applied trade summary.")
 
     current_trades = _normalize_trade_entries(st.session_state.get("trade_entries", _empty_trade_entries_df()))
     if current_trades.empty:
-        st.info("No trades entered")
-        return
+        st.info("No valid trades applied.")
+    else:
+        st.subheader("Applied trade deltas")
+        st.dataframe(ui.styled(current_trades, "Action"), use_container_width=True, hide_index=True)
 
-    st.subheader("Applied trade deltas")
-    st.dataframe(ui.styled(current_trades, "Action"), use_container_width=True, hide_index=True)
+    if not _trade_frames_equal(trade_editor, st.session_state.get("trade_entries", _empty_trade_entries_df())):
+        _clear_pre_trade_results()
+        st.info("You have unapplied edits. Apply them before evaluating; calculations use the applied trades shown above.")
+
+    st.subheader("2. Evaluate applied portfolio")
+    tab_pre_trade_check()
+    if st.session_state.get("pre_trade_portfolio_data") is not None:
+        st.session_state.pre_trade_input_signature = _pre_trade_signature()
 
 
 def is_iban(identifier: str) -> bool:
@@ -2241,7 +2278,7 @@ def tab_scenario():
     if has_new_trades:
         st.subheader("Proposed portfolio")
         st.caption(
-            "Defaults to the Trade Entry-adjusted proposed portfolio. Edit position values (or "
+            "Defaults to the Trading-adjusted proposed portfolio. Edit position values (or "
             "add/remove rows) to define the proposed portfolio."
         )
         proposed_input = st.data_editor(
@@ -2331,14 +2368,15 @@ def tab_put_spread_overlay():
 
 
 # Main app layout
-def _page(func, title: str, url_path: str, default: bool = False, needs_portfolios: bool = True):
+def _page(func, title: str, url_path: str, default: bool = False, needs_portfolios: bool = True,
+          visibility: str = "visible"):
     def run():
         if needs_portfolios:
             func(_selected_portfolios())
         else:
             func()
     run.__name__ = f"page_{url_path.replace('-', '_')}"
-    return st.Page(run, title=title, url_path=url_path, default=default)
+    return st.Page(run, title=title, url_path=url_path, default=default, visibility=visibility)
 
 
 def tab_analytics():
@@ -2378,21 +2416,26 @@ def tab_analytics():
 
 
 analytics_page = _page(tab_analytics, "Analytics", "analytics", needs_portfolios=False)
+trading_page = _page(tab_trading_workflow, "Trading", "trading", needs_portfolios=False)
 pages = {
     "": [
         _page(lambda p: eqt.tab_daily_dashboard(p, analytics_page),
               "Opportunities", "opportunities", default=True),
+        trading_page,
         analytics_page,
         _page(eqt.tab_decision_log, "Decision log", "decisions", needs_portfolios=False),
-        _page(tab_trade_entry, "Trade entry", "trade-entry", needs_portfolios=False),
-        _page(tab_pre_trade_check, "Pre-trade check", "pre-trade", needs_portfolios=False),
+        # Keep old bookmarks and stored-mode traversal routed to the unified workflow, not separate tabs.
+        _page(tab_trading_workflow, "Trading", "trade-entry", needs_portfolios=False, visibility="hidden"),
+        _page(tab_trading_workflow, "Trading", "pre-trade", needs_portfolios=False, visibility="hidden"),
         _page(workspace_ui.render, "Data & workspace", "data", needs_portfolios=False),
         _page(eqt.tab_parameters, "Parameters", "parameters", needs_portfolios=False),
     ],
 }
 page = st.navigation(pages, position="top")
 
-allow_empty = page.url_path in ("", "parameters", "data", "analytics")
+allow_empty = page.url_path in (
+    "", "parameters", "data", "analytics", "trading", "trade-entry", "pre-trade",
+)
 has_selection, status_slot = render_header(allow_empty)
 if not has_selection and not allow_empty:
     render_status(status_slot)
@@ -2400,5 +2443,7 @@ if not has_selection and not allow_empty:
 
 try:
     page.run()
+    if st.session_state.pop("eq_trading_handoff_requested", False):
+        st.switch_page(trading_page)
 finally:
     render_status(status_slot)
