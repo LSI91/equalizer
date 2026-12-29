@@ -594,8 +594,13 @@ def test_every_page_renders_in_stored_mode(stored, monkeypatch):
             if not button.disabled:
                 button.click().run()
                 assert not app.exception, (section, app.exception)
-    for path in ("decisions", "parameters", "data", "trade-entry", "pre-trade"):
+    for path in ("trading", "decisions", "data", "parameters"):
         app._page_hash = calc_hash(path)
         app.run()
         assert not app.exception, (path, app.exception)
+        if path == "trading":
+            assert any(header.value == "Trading" for header in app.header)
+            assert len([b for b in app.button if b.key == "pre_trade_retrieve_button"]) == 1
+        elif path == "decisions":
+            assert any(header.value == "Decision log" for header in app.header)
     assert not network_attempts
