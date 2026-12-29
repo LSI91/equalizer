@@ -61,42 +61,77 @@ def test_missing_quotes_use_upstream_fallback():
     assert report.holdings.loc["AAA UW Equity", "MV CHF"] == ctx["holdings"].loc["AAA UW Equity", "MV CHF"]
 
 
+def _assert_rendered_case(pdfium, name, data, headings, chart_pages=()):
+    document = pdfium.PdfDocument(data)
+    assert len(document) == len(headings), name
+    for index, (page, heading) in enumerate(zip(document, headings)):
+        assert page.get_width() > page.get_height(), name
+        text = page.get_textpage()
+        content = text.get_text_range()
+        assert heading in content, (name, index + 1, heading)
+        assert f"{index + 1} / {len(headings)}" in content, (name, index + 1)
+        assert "Captured" in content and "Valuation:" in content, (name, index + 1)
+        boxes = [text.get_charbox(char) for char in range(text.count_chars())]
+        assert boxes, (name, index + 1, "empty page text")
+        for left, bottom, right, top in boxes:
+            assert -1 <= left <= right <= page.get_width() + 1
+            assert -1 <= bottom <= top <= page.get_height() + 1
+        image = np.asarray(page.render(scale=1).to_pil().convert("RGB"))
+        ink = int((image < 240).any(axis=2).sum())
+        assert ink > 2000, (name, index + 1, ink)
+        chart_ink = 0
+        if index == 1:
+            height, width, _ = image.shape
+            chart = image[int(height * .27):int(height * .75), int(width * .24):int(width * .61)]
+            chart_ink = int(((chart[:, :, 0] < 60) & (chart[:, :, 1] > 80)
+                             & (chart[:, :, 1] < 160) & (chart[:, :, 2] > 90)
+                             & (chart[:, :, 2] < 160)).sum())
+        elif "Trade idea" in heading:
+            height, width, _ = image.shape
+            chart = image[int(height * .20):int(height * .83), int(width * .55):int(width * .95)]
+            chart_ink = int((chart < 240).any(axis=2).sum())
+        if index + 1 in chart_pages:
+            assert chart_ink > 50, (name, index + 1, "chart region is empty")
+        print(f"{name} page {index + 1}: {page.get_width():.0f}x{page.get_height():.0f} pt; "
+              f"{heading}; {text.count_chars()} characters in bounds; {ink} non-white pixels; "
+              f"{chart_ink} chart-region pixels")
+
+
 def test_rendered_pdf_layout():
     pdfium = pytest.importorskip("pypdfium2")
-    report, _, _, _ = example()
-    for snap in (report, snapshot.capture((), pd.DataFrame(), engine_values(), overlays.empty_frame())):
-        document = pdfium.PdfDocument(pdf.render(snap))
-        headings = ("Current portfolio", "Allocation & risk", "Opportunities & actions") if snap.valuation_date else (
-            "Current portfolio", "Allocation & risk")
-        assert len(document) == len(headings)
-        for index, heading in enumerate(headings):
-            page = document[index]
-            assert page.get_width() > page.get_height()
-            text = page.get_textpage()
-            content = text.get_text_range()
-            assert heading in content
-            assert f"{index + 1} / {len(headings)}" in content
-            assert "Captured" in content and "Valuation:" in content
-            for char in range(text.count_chars()):
-                left, bottom, right, top = text.get_charbox(char)
-                assert -1 <= left <= right <= page.get_width() + 1
-                assert -1 <= bottom <= top <= page.get_height() + 1
-            image = np.asarray(page.render(scale=1).to_pil().convert("RGB"))
-            ink = (image < 240).any(axis=2).sum()
-            assert ink > 2000
-            chart_pixels = 0
-            if index == 1 and snap.valuation_date:
-                height, width, _ = image.shape
-                chart = image[int(height * .27):int(height * .75), int(width * .24):int(width * .61)]
-                chart_pixels = ((chart[:, :, 0] < 60) & (chart[:, :, 1] > 80)
-                                & (chart[:, :, 1] < 160) & (chart[:, :, 2] > 90)
-                                & (chart[:, :, 2] < 160)).sum()
-                assert chart_pixels > 50
-            print(f"{'full' if snap.valuation_date else 'reduced'} page {index + 1}: "
-                  f"{heading}; {text.count_chars()} characters in bounds; {ink} non-white pixels; "
-                  f"{chart_pixels} chart pixels")
-    check_selected_layout(pdfium)
-    check_comparison_layout(pdfium)
+    report, positions, values, _ = example()
+    core = ("Current portfolio", "Allocation & risk", "Opportunities & actions")
+    _assert_rendered_case(pdfium, "standard, no selection", pdf.render(report), core, (2,))
+
+    empty = snapshot.capture((), pd.DataFrame(), engine_values(), overlays.empty_frame())
+    _assert_rendered_case(pdfium, "empty", pdf.render(empty),
+                          ("Current portfolio", "Allocation & risk"))
+
+    missing = snapshot.capture(("Synthetic",), positions, values, overlays.empty_frame())
+    _assert_rendered_case(pdfium, "missing market data", pdf.render(missing),
+                          ("Current portfolio", "Allocation & risk"))
+
+    idea_report, _, _ = trade_example()
+    idea_report.recommendation["alternatives"][0] = {
+        "Id": 10, "Eligible": True, "Ticker": "AAA UW Equity", "Intent": "Trim",
+        "Linked to": "trade", "Structure": "Long " * 40, "Legs": "Sell 100 calls",
+        "Tenor (d)": 90,
+    }
+    _assert_rendered_case(pdfium, "unavailable option charts",
+                          pdf.render(idea_report, [], [10]),
+                          (*core, "Trade idea"))
+    unavailable = pdfium.PdfDocument(pdf.render(idea_report, [], [10]))
+    assert "Option charts unavailable" in unavailable[3].get_textpage().get_text_range()
+
+    selected_report, _, _ = trade_example()
+    package = comparison.package(selected_report, [1, 2], [10, 12, 11])
+    data = pdf.render(selected_report, [1, 2], [10, 12, 11], package)
+    selected_headings = (*core, "Proposal comparison", "Trade idea", "Trade idea", "Trade idea")
+    _assert_rendered_case(pdfium, "multiple selected ideas", data, selected_headings, (2, 6, 7))
+    document = pdfium.PdfDocument(data)
+    contents = [page.get_textpage().get_text_range() for page in document]
+    assert "#2" in contents[4] and "Id 10" in contents[5] and "Id 11" in contents[6]
+    assert "Id 12" not in "".join(contents)
 
 
 def test_discovery_and_recommendations_reconcile_with_upstream():
