@@ -59,6 +59,7 @@ def capture(portfolios, positions, values, overlays, md=None, generation=None, c
     summary = {}
     if not ctx["cov"].empty and sleeve:
         weights = holdings["MV CHF"].fillna(0.0) / sleeve
+        weights = weights[weights != 0]
         _, summary = risk.decompose(weights, ctx["cov"], ctx["betas"])
     screen, ideas = pd.DataFrame(), pd.DataFrame()
     notice = "Recommendations unavailable for this capture." if result is None else ""
