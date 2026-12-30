@@ -38,13 +38,80 @@ def test_snapshot_reconciles_and_freezes_inputs():
     pd.testing.assert_frame_equal(report.holdings, ctx["holdings"])
     expected = pdf.held(report).groupby("Sector")["MV CHF"].sum() / ctx["sleeve"]
     pd.testing.assert_series_equal(pdf.allocations(report).sort_index(), expected.sort_index())
-    _, summary = risk.decompose(ctx["holdings"]["MV CHF"] / ctx["sleeve"], ctx["cov"], ctx["betas"])
+    from equalizer_tabs import _weights
+
+    _, summary = risk.decompose(_weights(ctx), ctx["cov"], ctx["betas"])
     assert report.risk_summary == pytest.approx(summary, nan_ok=True)
     positions.loc[:, "Qty"] = 0
     values["portfolio.cash_available_chf"] = -1
     md.snapshot.loc[:, "PX_LAST"] = np.nan
     assert report.holdings.loc["AAA UW Equity", "Qty"] == 1000
     assert report.parameters["portfolio.cash_available_chf"] != -1
+
+
+def test_snapshot_beta_uses_only_nonzero_holdings(monkeypatch):
+    from equalizer_tabs import _weights
+
+    positions = synthetic_positions()
+    values = engine_values()
+    md = synthetic_market()
+    zero_ticker, short_ticker, held_ticker = positions["Ticker"].iloc[:3]
+    positions.loc[positions["Ticker"] == zero_ticker, "Qty"] = 0
+    positions.loc[positions["Ticker"] == zero_ticker, ["Market value (local)", "Market value in CHF"]] = 0
+    positions.loc[positions["Ticker"] == short_ticker, "Qty"] = -100
+    positions.loc[positions["Ticker"] == short_ticker, ["Market value (local)", "Market value in CHF"]] = -10000
+    original_analyse = equalizer_context.analyse
+    beta_case = {"values": {}}
+
+    def controlled_analyse(*args, **kwargs):
+        ctx = original_analyse(*args, **kwargs)
+        ctx["betas"] = pd.Series(np.nan, index=ctx["betas"].index, dtype=float)
+        ctx["betas"].loc[zero_ticker] = 1.25
+        for ticker, beta in beta_case["values"].items():
+            ctx["betas"].loc[ticker] = beta
+        return ctx
+
+    monkeypatch.setattr(equalizer_context, "analyse", controlled_analyse)
+
+    def capture_case(betas):
+        beta_case["values"] = betas
+        report = snapshot.capture(("Synthetic",), positions, values, overlays.empty_frame(), md)
+        ctx = controlled_analyse(md, positions, values, None, overlays.empty_frame())
+        _, expected = risk.decompose(_weights(ctx), ctx["cov"], ctx["betas"])
+        assert report.risk_summary == pytest.approx(expected, nan_ok=True)
+        assert zero_ticker in report.holdings.index and zero_ticker in report.betas.index
+        assert report.betas.loc[zero_ticker] == 1.25
+        assert zero_ticker not in _weights(ctx).index
+        return report
+
+    report = capture_case({})
+    assert np.isnan(report.risk_summary["beta"])
+    pages = []
+    original_page = layout.page
+
+    def record(*args):
+        fig = original_page(*args)
+        pages.append(fig)
+        return fig
+
+    monkeypatch.setattr(layout, "page", record)
+    pdf.render(report)
+    risk_text = " ".join(text.get_text() for text in pages[1].texts)
+    assert "Unavailable" in risk_text and "0.00" not in risk_text
+
+    partial = capture_case({held_ticker: 1.5})
+    assert np.isfinite(partial.risk_summary["beta"])
+    assert _weights(controlled_analyse(md, positions, values, None, overlays.empty_frame()))[short_ticker] < 0
+
+    genuine_zero = capture_case({held_ticker: 0.0})
+    assert genuine_zero.risk_summary["beta"] == 0.0
+    pages.clear()
+    pdf.render(genuine_zero)
+    risk_text = " ".join(text.get_text() for text in pages[1].texts)
+    assert "0.00" in risk_text
+
+    negative_beta = capture_case({short_ticker: 0.5, held_ticker: 1.5})
+    assert np.isfinite(negative_beta.risk_summary["beta"])
 
 
 def test_pdf_normal_and_reduced_cases():
