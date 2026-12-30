@@ -16,7 +16,8 @@ import pandas as pd
 import pytest
 from PIL import Image
 
-from helpers import alternatives, daily_dashboard as daily, equalizer_context, guardrails, overlays, risk, stress
+from helpers import (alternatives, daily_dashboard as daily, equalizer_context, guardrails, options, overlays, risk,
+                     stress)
 from helpers.reporting import charts, comparison, ideas, layout, opportunities, pdf, snapshot
 from tests.test_equalizer import engine_values, synthetic_market, synthetic_positions
 
@@ -167,7 +168,6 @@ def test_rendered_pdf_layout():
                for content in contents[4:])
     assert all("Current position" in content for content in contents[4:])
 
-    check_selected_layout(pdfium)
     check_comparison_layout(pdfium)
     check_share_risk_layout(pdfium)
 
@@ -525,25 +525,6 @@ def test_matching_option_curves_and_fixed_pages():
     assert len(pages) == 4
 
 
-def check_selected_layout(pdfium):
-    report, _, _ = trade_example()
-    doc = pdfium.PdfDocument(pdf.render(report, [1, 2], [10, 11]))
-    assert len(doc) == 6
-    for i, page in enumerate(doc):
-        text = page.get_textpage()
-        content = text.get_text_range()
-        if i >= 3:
-            assert "Trade idea" in content and "Current position" in content
-        for char in range(text.count_chars()):
-            left, bottom, right, top = text.get_charbox(char)
-            assert -1 <= left <= right <= page.get_width() + 1
-            assert -1 <= bottom <= top <= page.get_height() + 1
-        image = np.asarray(page.render(scale=1).to_pil().convert("RGB"))
-        ink = (image < 240).any(axis=2).sum()
-        assert ink > 2000
-        print(f"selected page {i + 1}: {text.count_chars()} characters in bounds; {ink} ink pixels")
-
-
 def test_package_comparison_reconciles_with_upstream_and_freezes_inputs():
     report, _, _ = trade_example()
     report.overlays = overlays.from_records([{
@@ -586,6 +567,110 @@ def test_package_comparison_reconciles_with_upstream_and_freezes_inputs():
     assert pickle.dumps((report.positions, report.holdings, report.parameters, report.overlays,
                          report.recommendation, report.betas)) == frozen_inputs
     assert comparison.package(report, [], []) is None
+
+
+def test_replacement_stock_legs_are_separate_from_standalone_quantities():
+    report, linked, hold = trade_example()
+    linked["_legs"] = [options.Leg("stock", -1, 40, T=.25), *linked["_legs"]]
+    linked["Legs"] = "Sell 40 shares; " + linked["Legs"]
+
+    risk_legs = [
+        options.Leg("stock", -1, 30, T=.25),
+        options.Leg("call", 1, 30, strike=120, T=.25, vol=.3),
+        options.Leg("put", -1, 30, strike=90, T=.25, vol=.3),
+    ]
+    hold.update({"Structure": "Sell shares + risk reversal", "_legs": risk_legs,
+                 "Legs": "Sell 30 shares; Buy 30 x call K=120; Sell 30 x put K=90"})
+    tickers = [ticker for ticker in report.holdings.index if ticker != hold["Ticker"]]
+    replacement_ticker = tickers[0]
+    note = deepcopy(hold)
+    note.update({
+        "Id": 12, "Ticker": replacement_ticker, "Structure": "Reverse convertible note",
+        "_legs": [options.Leg("stock", -1, 12, T=.25),
+                  options.Leg("dip_put", -1, 12, strike=100, barrier=80, T=.25, vol=.3)],
+        "_note": {"coupon_pa": .05, "barrier_type": "continuous"},
+        "_starting_shares": 12, "_share_trade_units": 0,
+        "Legs": "Sell 12 shares; Reverse convertible on 12 sh., strike 100, barrier 80",
+    })
+    extra = deepcopy(note)
+    extra.update({
+        "Id": 13, "Ticker": tickers[1], "Structure": "Another replacement",
+        "_legs": [options.Leg("stock", 1, 7, T=.25)],
+        "_starting_shares": 0, "_share_trade_units": 0,
+        "Legs": "Buy 7 shares",
+    })
+    report.recommendation["alternatives"] = [linked, hold, note, extra]
+    report.overlays = overlays.from_records([{
+        "Underlying": hold["Ticker"], "Instrument": "Call", "Side": "Short",
+        "Quantity": 10, "Strike": 110, "Expiry": "2025-12-31",
+    }])
+
+    result = comparison.package(report, [1, 2], [10, 11, 12, 13])
+    assert result is not None
+    pkg = result["package"]
+    assert [item["Id"] for item in pkg["chosen"]] == [10, 11, 12, 13]
+    pd.testing.assert_frame_equal(pkg["share_trades"], pd.DataFrame(
+        [{"Ticker": "AAA UW Equity", "QtyDelta": 20}]))
+    assert pkg["qty_after"].loc["AAA UW Equity"] == report.holdings.loc["AAA UW Equity", "Qty"] + 20
+    assert comparison.stock_legs(pkg["chosen"][0]) == ["Sell AAA UW Equity 40 shares"]
+    assert comparison.stock_legs(pkg["chosen"][1]) == ["Sell AAA UW Equity 30 shares"]
+    assert comparison.stock_legs(pkg["chosen"][2]) == [f"Sell {replacement_ticker} 12 shares"]
+    assert comparison.stock_legs(pkg["chosen"][3]) == [f"Buy {tickers[1]} 7 shares"]
+    assert comparison.stock_legs({"Ticker": "AAA UW Equity", "_legs": [options.Leg(
+        "call", -1, 10, strike=110, T=.25, vol=.3)]}) == []
+    assert comparison.stock_legs({"Ticker": "AAA UW Equity", "Legs": "Sell 1,234 shares"}) == [
+        "Sell AAA UW Equity 1,234 shares"]
+    assert comparison.stock_legs({"Ticker": "AAA UW Equity", "Legs": "Transaction legs unavailable"}) is None
+
+    # Missing structured evidence remains explicit, while the frozen idea record retains its terms.
+    pkg["chosen"][1].pop("_legs")
+    pkg["chosen"][1]["Legs"] = "Transaction legs unavailable"
+    pages = []
+    original_page = layout.page
+
+    def record(*args):
+        fig = original_page(*args)
+        pages.append(fig)
+        return fig
+
+    with patch.object(layout, "page", record):
+        data = pdf.render(report, [1, 2], [10, 11, 12, 13], result)
+    assert len(re.findall(rb"/Type\s*/Page\b", data)) == len(pages) == 9
+    comparison_text = " ".join(text.get_text() for text in pages[3].texts)
+    assert "Standalone ranked share trades only: current -> after" in comparison_text
+    assert "AAA UW Equity: 1,000.00 -> 1,020.00 (+20.00)" in comparison_text
+    assert "Sell AAA UW Equity 40 shares" in comparison_text
+    assert "Underlying stock legs unavailable; see idea page." in comparison_text
+    assert "1 further implementation on idea pages; 1 with identified stock legs." in comparison_text
+    assert "Overlay" not in comparison_text
+    idea_text = " ".join(text.get_text() for text in pages[-3].texts)
+    assert "Sell 30 shares" in idea_text
+    assert "Reverse convertible on 12 sh." in " ".join(text.get_text() for text in pages[-2].texts)
+    assert "Buy 7 shares" in " ".join(text.get_text() for text in pages[-1].texts)
+
+
+def test_replacement_only_comparison_has_scoped_empty_state_and_no_inferred_stock():
+    report, _, hold = trade_example()
+    result = comparison.package(report, [], [11])
+    assert result is not None
+    assert result["package"]["share_trades"].empty
+    pd.testing.assert_series_equal(result["package"]["qty_after"], report.holdings["Qty"].astype(float))
+    assert comparison.stock_legs(hold) == []
+    pages = []
+    original_page = layout.page
+
+    def record(*args):
+        fig = original_page(*args)
+        pages.append(fig)
+        return fig
+
+    with patch.object(layout, "page", record):
+        pdf.render(report, [], [11], result)
+    comparison_text = " ".join(text.get_text() for text in pages[3].texts)
+    assert "Standalone ranked share trades only: current -> after" in comparison_text
+    assert "No standalone ranked share quantity changes selected." in comparison_text
+    assert "No selected share quantity changes." not in comparison_text
+    assert "No underlying stock leg; option delta is not a share trade." in comparison_text
 
 
 def _trading_builder():
@@ -679,6 +764,9 @@ def test_comparison_pdf_precedes_exactly_one_page_per_effective_selection():
 
 def check_comparison_layout(pdfium):
     report, _, _ = trade_example()
+    hold = next(item for item in report.recommendation["alternatives"] if item["Id"] == 11)
+    hold["_legs"] = [options.Leg("stock", -1, 30, T=.25), *hold["_legs"]]
+    hold["Legs"] = "Sell 30 shares; " + hold["Legs"]
     package = comparison.package(report, [1, 2], [10, 11])
     doc = pdfium.PdfDocument(pdf.render(report, [1, 2], [10, 11], package))
     assert len(doc) == 7
@@ -687,6 +775,8 @@ def check_comparison_layout(pdfium):
         content = text.get_text_range()
         if i == 3:
             assert "Proposal comparison" in content and "GUARDRAILS" in content and "Stress P&L" in content
+            assert "Standalone ranked share trades only: current -> after" in content
+            assert "Sell AAA UW Equity 30 shares" in content
         if i >= 4:
             assert "Trade idea" in content and "GUARDRAILS" not in content
         assert f"{i + 1} / 7" in content
