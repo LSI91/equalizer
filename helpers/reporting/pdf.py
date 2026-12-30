@@ -8,7 +8,7 @@ import matplotlib.pyplot as plt
 from matplotlib.backends.backend_pdf import PdfPages
 import pandas as pd
 
-from . import charts, ideas, layout
+from . import charts, comparison as comparison_module, ideas, layout
 
 
 def number(value, fmt=",.0f"):
@@ -194,7 +194,8 @@ def render(snapshot, selected_ranks=(), selected_alt_ids=(), comparison=None, tr
             fig = layout.page("Proposal comparison", snapshot, core_pages, total)
             pkg = comparison["package"]
             fig.text(.055, .812, "PACKAGE  /  HYPOTHETICAL", fontsize=9, color=layout.TEAL, weight="bold")
-            fig.text(.055, .78, "Share quantities: current -> after", fontsize=10, color=layout.NAVY, weight="bold")
+            fig.text(.055, .78, "Standalone ranked share trades only: current -> after", fontsize=10,
+                     color=layout.NAVY, weight="bold")
             changes = pkg["share_trades"].groupby("Ticker", sort=False)["QtyDelta"].sum()
             for i, (ticker, delta) in enumerate(changes.head(5).items()):
                 current = snapshot.holdings["Qty"].get(ticker, 0)
@@ -202,7 +203,8 @@ def render(snapshot, selected_ranks=(), selected_alt_ids=(), comparison=None, tr
                     f"{ticker}: {number(current, ',.2f')} -> {number(pkg['qty_after'].get(ticker), ',.2f')}"
                     f" ({number(delta, '+,.2f')})", 60), fontsize=8, color=layout.NAVY)
             if changes.empty:
-                fig.text(.055, .744, "No selected share quantity changes.", fontsize=8, color=layout.GREY)
+                fig.text(.055, .744, "No standalone ranked share quantity changes selected.",
+                         fontsize=8, color=layout.GREY)
             if len(changes) > 5:
                 fig.text(.055, .54, f"{len(changes) - 5} additional share changes omitted.", fontsize=8, color=layout.GREY)
             fig.text(.055, .505, "Selected implementations  /  engine exposures", fontsize=10,
@@ -213,10 +215,24 @@ def render(snapshot, selected_ranks=(), selected_alt_ids=(), comparison=None, tr
                     f"delta CHF {number(item.get('Delta-eq CHF'))}, "
                     f"vega CHF/pt {number(item.get('Vega CHF/pt'))}", 72),
                     fontsize=8, color=layout.NAVY)
+                stock_legs = comparison_module.stock_legs(item)
+                if stock_legs is None:
+                    stock_text = "Underlying stock legs unavailable; see idea page."
+                elif stock_legs:
+                    stock_text = "Underlying stock legs (separate from delta): " + "; ".join(stock_legs)
+                else:
+                    stock_text = "No underlying stock leg; option delta is not a share trade."
+                fig.text(.055, .445 - i * .045, layout.short(stock_text, 83),
+                         fontsize=7.5, color=layout.GREY)
             if not pkg["chosen"]:
                 fig.text(.055, .47, "No selected alternative implementations.", fontsize=8, color=layout.GREY)
             if len(pkg["chosen"]) > 3:
-                fig.text(.055, .32, f"{len(pkg['chosen']) - 3} further implementations on idea pages.",
+                remaining = pkg["chosen"][3:]
+                stock_count = sum(bool(comparison_module.stock_legs(item)) for item in remaining)
+                fig.text(.055, .32,
+                         f"{len(remaining)} further implementation"
+                         f"{'s' if len(remaining) != 1 else ''} on idea pages; "
+                         f"{stock_count} with identified stock legs.",
                          fontsize=8, color=layout.GREY)
             guard = comparison["guardrails"]
             issues = guard[guard["Status"] != "OK"]

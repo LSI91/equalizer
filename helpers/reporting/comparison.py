@@ -2,11 +2,59 @@
 
 from copy import deepcopy
 import math
+import re
 
 import pandas as pd
 
 from helpers import equalizer_context, guardrails, overlays, stress
 from . import ideas
+
+
+_STOCK_DESCRIPTION = re.compile(
+    r"\b(Buy|Sell)\s+(\d+(?:,\d{3})*(?:\.\d+)?)\s+shares?\b", re.IGNORECASE)
+
+
+def _units_text(units):
+    return f"{units:,.4f}".rstrip("0").rstrip(".")
+
+
+def stock_legs(item):
+    """Return explicit stock transactions, or None when the transaction is unavailable."""
+    ticker = item.get("Ticker")
+    legs = item.get("_legs")
+    if isinstance(ticker, str) and ticker.strip() and isinstance(legs, (list, tuple)):
+        transactions = []
+        for leg in legs:
+            kind = leg.get("kind") if isinstance(leg, dict) else getattr(leg, "kind", None)
+            if not isinstance(kind, str):
+                break
+            if kind.lower() != "stock":
+                continue
+            side = leg.get("side") if isinstance(leg, dict) else getattr(leg, "side", None)
+            units = leg.get("units") if isinstance(leg, dict) else getattr(leg, "units", None)
+            try:
+                side, units = float(side), float(units)
+            except (TypeError, ValueError):
+                break
+            if not math.isfinite(side) or not math.isfinite(units) or units < 0:
+                break
+            if side == 0 or units == 0:
+                continue
+            transactions.append(
+                f"{'Buy' if side > 0 else 'Sell'} {ticker.strip()} {_units_text(units)} shares")
+        else:
+            return transactions
+
+    description = item.get("Legs")
+    if not isinstance(description, str) or not description.strip() or "unavailable" in description.lower():
+        return None
+    if not isinstance(ticker, str) or not ticker.strip():
+        return None
+    return [
+        f"{match.group(1).title()} {ticker.strip()} "
+        f"{_units_text(float(match.group(2).replace(',', '')))} shares"
+        for match in _STOCK_DESCRIPTION.finditer(description)
+    ]
 
 
 def package(snapshot, ranks=(), alt_ids=()):
