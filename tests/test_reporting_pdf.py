@@ -169,6 +169,7 @@ def test_rendered_pdf_layout():
 
     check_selected_layout(pdfium)
     check_comparison_layout(pdfium)
+    check_share_risk_layout(pdfium)
 
     checkout = Path(__file__).resolve().parents[1]
     with tempfile.TemporaryDirectory(prefix="equalizer-report-example-", dir="/tmp") as tmp:
@@ -317,7 +318,7 @@ def trade_example():
          "Rationale": "Concentration", "On sheet": True, "Weight now": .2, "Target": .1,
          "Weight after": .15, "Notional CHF": -10000},
         {"Rank": 2, "Ticker": ticker, "Action": "BUY", "Quantity": 20, "Intent": "Add",
-         "Rationale": "Target", "On sheet": True},
+         "Rationale": "Target", "On sheet": True, "% ADV": .125, "Days to execute": 3},
     ])
     vol = pd.DataFrame({"IV pct": [95.], "Skew pct": [95.], "Options liquid": [True]}, index=[ticker])
     linked, = alternatives.alternatives_for_trade(trades.iloc[0], report.holdings, md, vol, values)
@@ -327,6 +328,141 @@ def trade_example():
     duplicate = {**linked, "Id": 12, "Structure": "Duplicate"}
     report.recommendation = {"trades": trades, "alternatives": [linked, duplicate, hold]}
     return report, linked, hold
+
+
+def _share_risk_pages(report, ranks):
+    pages = []
+    original = layout.page
+
+    def record(*args):
+        fig = original(*args)
+        pages.append(fig)
+        return fig
+
+    with patch.object(layout, "page", record):
+        data = pdf.render(report, ranks)
+    assert len(re.findall(rb"/Type\s*/Page\b", data)) == len(pages) == 3 + len(ranks)
+    return pages[-len(ranks):]
+
+
+def _risk_text(page):
+    texts = [text.get_text() for text in page.texts]
+    return " ".join(texts[texts.index("RISKS / WARNINGS") + 1:
+                          texts.index("Model output and hypothetical impact; not an executed trade.")])
+
+
+def test_share_risk_independent_fields_and_warnings():
+    report, _, _ = trade_example()
+    trades = report.recommendation["trades"]
+    cases = [
+        ({"% ADV": .125, "Days to execute": 3}, ("12.5% of average daily volume", "3 execution days")),
+        ({"% ADV": .125}, ("12.5% of average daily volume",)),
+        ({"Days to execute": 3}, ("3 execution days",)),
+        ({"% ADV": np.nan, "Days to execute": 3}, ("3 execution days",)),
+        ({"% ADV": .125, "Days to execute": np.nan}, ("12.5% of average daily volume",)),
+        ({"% ADV": 0, "Days to execute": 0}, ("0% of average daily volume", "0 execution days")),
+        ({"% ADV": 1e-9}, ("1e-07% of average daily volume",)),
+        ({}, ("Unavailable",)),
+        ({"% ADV": np.nan, "Days to execute": np.nan, "Warnings": "  "}, ("Unavailable",)),
+        ({"Warnings": "Limit order recommended"}, ("Warning: Limit order recommended",)),
+        ({"% ADV": .125, "Days to execute": 3, "Warnings": "Monitor liquidity"},
+         ("12.5% of average daily volume", "3 execution days", "Warning: Monitor liquidity")),
+    ]
+    for fields, expected in cases:
+        report.recommendation["trades"] = trades.drop(
+            columns=["% ADV", "Days to execute", "Warnings"], errors="ignore").copy()
+        for key, value in fields.items():
+            report.recommendation["trades"].loc[0, key] = value
+        page, = _share_risk_pages(report, [1])
+        text = _risk_text(page)
+        assert all(part in text for part in expected), (fields, text)
+        assert ("Unavailable" in text) == (expected == ("Unavailable",))
+        assert ("average daily volume" in text) == (fields.get("% ADV") is not None
+                                                    and pd.notna(fields["% ADV"]))
+        assert ("execution days" in text) == (fields.get("Days to execute") is not None
+                                              and pd.notna(fields["Days to execute"]))
+
+
+def test_execution_risk_selected_rows_and_option_warning():
+    report, linked, _ = trade_example()
+    trades = report.recommendation["trades"]
+    trades.loc[1, "Ticker"] = "BBB SE Equity"
+    trades["% ADV"] = [.125, .037]
+    trades["Days to execute"] = [3, 7]
+    trades["Warnings"] = ["First liquidity warning", "Second settlement warning"]
+    trades.loc[1, ["Weight now", "Target", "Weight after"]] = [.4, .3, .35]
+    first, second = _share_risk_pages(report, [1, 2])
+    assert len(first.axes) == len(second.axes) == 1
+    for page, ticker, rationale, weights, expected, other in (
+        (first, "AAA UW Equity", "Concentration", [20, 10, 15],
+         ("12.5%", "3 execution days", "First liquidity warning"),
+         ("3.7%", "7 execution days", "Second settlement warning")),
+        (second, "BBB SE Equity", "Target", [40, 30, 35],
+         ("3.7%", "7 execution days", "Second settlement warning"),
+         ("12.5%", "3 execution days", "First liquidity warning")),
+    ):
+        text = " ".join(t.get_text() for t in page.texts)
+        risk = _risk_text(page)
+        assert ticker in text and rationale in text and "TRANSACTION" in text and "RATIONALE" in text
+        np.testing.assert_allclose([bar.get_height() for bar in page.axes[0].patches], weights)
+        assert all(value in risk for value in expected)
+        assert all(value not in risk for value in other)
+        assert "Unavailable" not in risk
+    linked["Warnings"] = "Option-specific warning"
+    pages = []
+    original = layout.page
+
+    def record(*args):
+        fig = original(*args)
+        pages.append(fig)
+        return fig
+
+    with patch.object(layout, "page", record):
+        data = pdf.render(report, [], [10])
+    assert len(re.findall(rb"/Type\s*/Page\b", data)) == 4
+    assert _risk_text(pages[-1]) == "Option-specific warning"
+
+
+def test_execution_risk_reconciles_with_engine_recommendation():
+    positions, values, md = synthetic_positions(), engine_values(), synthetic_market()
+    ctx = equalizer_context.analyse(md, positions, values, None, overlays.empty_frame())
+    engine = equalizer_context.recommend(ctx, values)
+    row = engine["trades"].loc[engine["trades"]["Ticker"] == "AAA UW Equity"].iloc[0]
+    report = snapshot.capture(("Synthetic",), positions, values, overlays.empty_frame(), md,
+                              recommendation=engine, recommendation_key="same", context_key="same")
+    page, = _share_risk_pages(report, [row["Rank"]])
+    risk = _risk_text(page)
+    assert f"{row['% ADV'] * 100:,.4g}% of average daily volume" in risk
+    assert f"{row['Days to execute']:,.4g} execution days" in risk
+    assert row["Ticker"] in " ".join(t.get_text() for t in page.texts)
+    pd.testing.assert_series_equal(report.recommendation["trades"].loc[row.name], row)
+
+
+def check_share_risk_layout(pdfium):
+    report, _, _ = trade_example()
+    trades = report.recommendation["trades"]
+    trades["% ADV"] = [.125, np.nan]
+    trades["Days to execute"] = [3, np.nan]
+    trades["Warnings"] = ["Monitor liquidity and use a limit order", ""]
+    doc = pdfium.PdfDocument(pdf.render(report, [1]))
+    assert len(doc) == 4
+    page = doc[3]
+    text = page.get_textpage()
+    content = text.get_text_range()
+    assert "12.5% of average daily volume" in content
+    assert "3 execution days" in content and "Monitor liquidity" in content
+    start = content.index("RISKS / WARNINGS")
+    end = content.index("Model output and hypothetical impact", start)
+    boxes = [text.get_charbox(i) for i in range(start, end)
+             if not content[i].isspace()]
+    left = min(box[0] for box in boxes)
+    bottom = min(box[1] for box in boxes)
+    right = max(box[2] for box in boxes)
+    top = max(box[3] for box in boxes)
+    assert .05 * page.get_width() <= left < right < .55 * page.get_width()
+    assert .12 * page.get_height() < bottom < top < .30 * page.get_height()
+    print(f"share risk page 4: block bounds {left:.1f}, {bottom:.1f}, {right:.1f}, {top:.1f} pt; "
+          "separated from footer and chart")
 
 
 def test_effective_selection_replacements_and_pagination():

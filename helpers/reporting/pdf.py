@@ -19,6 +19,22 @@ def number(value, fmt=",.0f"):
         return "Unavailable"
 
 
+def share_risks(item):
+    evidence = []
+    adv = number(item.get("% ADV"), ".17g")
+    if adv != "Unavailable":
+        adv = number(float(adv) * 100, ",.4g")
+        if adv != "Unavailable":
+            evidence.append(f"ADV: {adv}% of average daily volume")
+    days = number(item.get("Days to execute"), ",.4g")
+    if days != "Unavailable":
+        evidence.append(f"{days} execution days")
+    warning = item.get("Warnings")
+    if warning is not None and pd.notna(warning) and str(warning).strip():
+        evidence.append(f"Warning: {warning}")
+    return " | ".join(evidence) if evidence else None
+
+
 def held(snapshot):
     h = snapshot.holdings
     if h.empty:
@@ -264,7 +280,7 @@ def render(snapshot, selected_ranks=(), selected_alt_ids=(), comparison=None, tr
                            f"{number(item.get('Target'), '.1%')} / {number(item.get('Weight after'), '.1%')}"
                            f" | Score: {number(item.get('Score'), '.1f')}")
                 rationale = item.get("Rationale")
-                risks = item.get("Warnings")
+                risks = share_risks(item)
             else:
                 terms = item.get("Legs") or "Transaction legs unavailable"
                 fig.text(.055, .735, layout.short(
